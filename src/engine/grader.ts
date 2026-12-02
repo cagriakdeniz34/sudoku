@@ -1,1 +1,1 @@
-// Bkz. docs/SUDOKU_PROJE.md — sonraki fazlarda uygulanacak.
+export type Difficulty = 'kolay' | 'orta' | 'zor' | 'uzman';
