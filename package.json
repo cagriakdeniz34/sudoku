@@ -39,7 +39,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "jest",
+    "test": "jest --runInBand --no-watchman",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write ."

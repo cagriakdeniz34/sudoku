@@ -257,10 +257,13 @@ export function seedFromString(s: string): number {
 ### 5.4 Çözücü (`solver.ts`)
 **MRV (en az adaylı hücre önce)** sezgiseliyle backtracking. Prototipte doğrulandı.
 
+> **Tutarlılık kontrolü (Faz 1'de eklendi):** MRV araması yalnızca *boş* hücrelerin adaylarına bakar; verilen (dolu) iki hücre birbiriyle çakışıyorsa (ör. aynı satırda iki 5) bunu fark etmez ve kalan hücreleri doldurmaya çalışırken üstel bir aramaya girer. Bu yüzden `countSolutions` ve `solve`, aramaya başlamadan önce `isConsistent` ile tabloyu kontrol eder; çakışma varsa hemen `0` / `null` döner. Kontrol O(81×20) olduğu için üretim hızını etkilemez.
+
 ```ts
 import { PEERS } from './constants';
 import { Rng, shuffle } from './rng';
 
+/** Hücre i için komşularla çakışmayan adaylar. */
 export function candidates(g: number[], i: number): number[] {
   let mask = 0;
   for (const p of PEERS[i]) mask |= 1 << g[p];
@@ -269,7 +272,19 @@ export function candidates(g: number[], i: number): number[] {
   return out;
 }
 
-/** En az adaylı boş hücreyi bulur. -1: tablo dolu, -2: çıkmaz (adaysız hücre var) */
+/** Dolu hücrelerden hiçbiri bir komşusuyla çakışmıyorsa (ve tüm değerler 0..9 ise) true. */
+export function isConsistent(g: number[]): boolean {
+  if (g.length !== 81) return false;
+  for (let i = 0; i < 81; i++) {
+    const v = g[i];
+    if (!Number.isInteger(v) || v < 0 || v > 9) return false;
+    if (v === 0) continue;
+    for (const p of PEERS[i]) if (g[p] === v) return false;
+  }
+  return true;
+}
+
+/** En az adaylı boş hücreyi bulur. i = -1: tablo dolu, i = -2: çıkmaz (adaysız hücre var). */
 function pickCell(g: number[]): { i: number; c: number[] } {
   let best = -1;
   let bestC: number[] | null = null;
@@ -278,7 +293,8 @@ function pickCell(g: number[]): { i: number; c: number[] } {
     const c = candidates(g, i);
     if (c.length === 0) return { i: -2, c: [] };
     if (!bestC || c.length < bestC.length) {
-      best = i; bestC = c;
+      best = i;
+      bestC = c;
       if (c.length === 1) break;
     }
   }
@@ -300,20 +316,26 @@ export function fillRandom(g: number[], rng: Rng): boolean {
 
 /** Çözüm sayısını `limit`e kadar sayar. Tabloyu değiştirmez (yerinde geri alır). */
 export function countSolutions(g: number[], limit = 2): number {
+  return isConsistent(g) ? count(g, limit) : 0;
+}
+
+function count(g: number[], limit: number): number {
   const { i, c } = pickCell(g);
   if (i === -1) return 1;
   if (i === -2) return 0;
   let n = 0;
   for (const d of c) {
     g[i] = d;
-    n += countSolutions(g, limit - n);
+    n += count(g, limit - n);
     if (n >= limit) break;
   }
   g[i] = 0;
   return n;
 }
 
+/** Bulmacanın (ilk bulunan) çözümünü döner; çözüm yoksa null. Girdiyi değiştirmez. */
 export function solve(puzzle: number[]): number[] | null {
+  if (!isConsistent(puzzle)) return null;
   const g = puzzle.slice();
   const ok = fillRandom(g, () => 0); // deterministik
   return ok ? g : null;
@@ -705,7 +727,8 @@ Motor için Jest birim testleri **zorunlu**. UI testleri opsiyonel.
 ### `solver.test.ts`
 - Bilinen, tek çözümlü bir bulmaca → `countSolutions === 1`, `solve` doğru sonucu verir.
 - Boş tablo → `countSolutions(g, 2) === 2`.
-- Çelişkili tablo (aynı satırda iki 5) → `countSolutions === 0`.
+- Çelişkili tablo (aynı satırda iki 5) → `countSolutions === 0`, `solve === null` ve test **hızlı** biter (takılmaz).
+- `isConsistent` satır, sütun ve kutu çakışmalarını yakalar.
 - `countSolutions` girdi dizisini değiştirmez.
 
 ### `generator.test.ts`
