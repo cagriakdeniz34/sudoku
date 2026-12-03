@@ -25,6 +25,10 @@ interface Visual {
   given: boolean;
   error: boolean;
   highlight: Highlight;
+  crossed: boolean;
+  markMask: number;
+  markKeep: number;
+  markStrike: number;
 }
 
 /** Tahtanın kaplayacağı toplam yükseklik (taban gölgesi dahil). */
@@ -50,12 +54,17 @@ export function Board({
     if (!game) return [];
     const sel = selected;
     const selValue = sel !== null ? game.values[sel] : 0;
-    // İpucu açıkken yalnızca desen hücreleri ve hedef hücre vurgulanır ki desen net görünsün.
+    // İpucu açıkken normal vurgular kapanır; yalnızca "neden"i anlatan katman gösterilir:
+    // hedef hücre, engelleyen rakamlar, desen hücreleri, ✕ hücreleri ve aday katmanı.
     const hintCells = hintInfo ? new Set(hintInfo.cells) : null;
+    const blockers = new Set(hintInfo?.blockers ?? []);
+    const crossed = new Set(hintInfo?.crossed ?? []);
+    const marks = new Map((hintInfo?.marks ?? []).map((m) => [m.cell, m]));
     return game.values.map((value, i) => {
       let highlight: Highlight = 'none';
-      if (hintCells) {
-        if (i === sel) highlight = 'selected';
+      if (hintInfo && hintCells) {
+        if (i === hintInfo.cell) highlight = 'hintTarget';
+        else if (blockers.has(i)) highlight = 'blocker';
         else if (hintCells.has(i)) highlight = 'hint';
       } else if (sel !== null) {
         if (i === sel) highlight = 'selected';
@@ -69,6 +78,10 @@ export function Board({
         given: game.puzzle[i] !== 0,
         error: (showErrors || game.status !== 'playing') && isWrong(game, i),
         highlight,
+        crossed: crossed.has(i),
+        markMask: marks.get(i)?.mask ?? 0,
+        markKeep: marks.get(i)?.keep ?? 0,
+        markStrike: marks.get(i)?.strike ?? 0,
       };
     });
   }, [game, selected, hintInfo, highlightPeers, highlightSameDigits, showErrors]);
@@ -124,6 +137,10 @@ export function Board({
                       given={v.given}
                       error={v.error}
                       highlight={v.highlight}
+                      crossed={v.crossed}
+                      markMask={v.markMask}
+                      markKeep={v.markKeep}
+                      markStrike={v.markStrike}
                       colors={colors}
                       themeStyle={themeStyle}
                       onPress={onPress}

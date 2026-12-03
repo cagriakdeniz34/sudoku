@@ -914,6 +914,8 @@ Her fazın altında Claude Code'a **aynen yapıştırabileceğin** bir komut ve 
 - [ ] Her teknik için Türkçe açıklama metni var.
 - [ ] İstatistikler kazanma/kaybetme sonrası doğru güncelleniyor, seriler doğru.
 
+> **Ek (görsel "neden"):** Açıklama paneli açıkken tahta yalnızca ipucu katmanını gösterir: hedef hücre (`hintTarget`), hedef rakamı diğer hücrelere sokmayan dolu hücreler (`hintBlocker`), rakamın gelemeyeceği hücrelerde ✕ (`hintCross`) ve aday eleyen tekniklerde notlarda desen adayları vurgulu (`hintKeep`), silinecekler üstü çizili (`hintStrike`). Metne engelleyenleri anlatan bir cümle eklenir (ör. "Diğer hücrelere 6 gelemez: 2. satırda ve 7. sütunda zaten 6 var."). `nextPlacement` yerleştirme adımını `blockers`/`excluded` ile, zinciri de her elemeden önceki adaylarla (`before`) döndürür. Hak 0 iken ipucu tamamen kapalıdır.
+
 ---
 
 ### Faz 7 — Günlük bulmaca, animasyonlar, cila

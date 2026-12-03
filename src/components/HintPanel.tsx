@@ -13,6 +13,8 @@ interface Props {
 /**
  * Akıllı ipucu açıklaması (Faz 6). Araç çubuğu ve tuş takımının yerini alır: tekniği anlatır,
  * "Rakamı yaz" ikinci basışa karşılık gelir (hak burada düşer), "Kapat" ipucunu iptal eder.
+ * Panel açıkken tahtada "neden" gösterilir: hedef hücre, engelleyen rakamlar, ✕ hücreleri ve
+ * aday eleyen tekniklerde notlardaki desen/silinecek adaylar (Board).
  */
 export function HintPanel({ height, colors, themeStyle }: Props) {
   const info = useGameStore((s) => s.hintInfo);
@@ -45,9 +47,9 @@ export function HintPanel({ height, colors, themeStyle }: Props) {
       </View>
       <Text
         style={[styles.text, { color: colors.ink }]}
-        numberOfLines={4}
+        numberOfLines={6}
         adjustsFontSizeToFit
-        minimumFontScale={0.8}
+        minimumFontScale={0.7}
       >
         {info.text}
       </Text>

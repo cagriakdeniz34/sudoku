@@ -20,6 +20,16 @@ export interface Palette {
   errorBg: string;
   note: string;
   onBg: string;
+  /** Akıllı ipucu: hedef hücrenin zemini. */
+  hintTarget: string;
+  /** Akıllı ipucu: hedef rakamı başka hücrelere sokmayan (engelleyen) dolu hücrelerin zemini. */
+  hintBlocker: string;
+  /** Akıllı ipucu: rakamın gelemeyeceği hücrelerdeki ✕ işareti. */
+  hintCross: string;
+  /** Akıllı ipucu: tekniği oluşturan adaylar (notlarda vurgulu). */
+  hintKeep: string;
+  /** Akıllı ipucu: silinecek adaylar (notlarda üstü çizili). */
+  hintStrike: string;
   /** Zemin üstündeki durum çubuğu ikonlarının rengi. */
   statusBar: 'light' | 'dark';
 }

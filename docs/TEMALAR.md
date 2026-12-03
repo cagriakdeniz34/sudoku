@@ -42,6 +42,11 @@ Tüm temalar aynı `Palette` arayüzünü kullanır. Bileşenler **hiçbir zaman
 | `errorBg` | `#FBE6EA` | `#4A2A36` |
 | `note` | `#8A80A8` | `#A79FC4` |
 | `onBg` | `#3B3354` | `#ECE8F7` |
+| `hintTarget` | `#C9EBD5` | `#24513A` |
+| `hintBlocker` | `#F8D3DA` | `#5A2E3D` |
+| `hintCross` | `#B8405A` | `#FF8FA3` |
+| `hintKeep` | `#24613F` | `#8FE0B0` |
+| `hintStrike` | `#B8405A` | `#F08A9C` |
 
 ### 3.2 Adaçayı
 
@@ -62,6 +67,11 @@ Tüm temalar aynı `Palette` arayüzünü kullanır. Bileşenler **hiçbir zaman
 | `errorBg` | `#FAE7E3` | `#4A2E2A` |
 | `note` | `#7A9484` | `#9DB5A6` |
 | `onBg` | `#2F4237` | `#E5EEE8` |
+| `hintTarget` | `#BDE3E0` | `#1F4D52` |
+| `hintBlocker` | `#FCE4DD` | `#5A3530` |
+| `hintCross` | `#B5503F` | `#FF9A8C` |
+| `hintKeep` | `#2E6E4C` | `#A6F0C4` |
+| `hintStrike` | `#B5503F` | `#EE8F84` |
 
 ### 3.3 Kum ve şeftali
 
@@ -82,10 +92,25 @@ Tüm temalar aynı `Palette` arayüzünü kullanır. Bileşenler **hiçbir zaman
 | `errorBg` | `#FBE5E5` | `#4D2C2E` |
 | `note` | `#A08A76` | `#BFAE9C` |
 | `onBg` | `#4A3B30` | `#F2E8DE` |
+| `hintTarget` | `#CFE8D4` | `#2B4E3B` |
+| `hintBlocker` | `#FDE5DC` | `#5E3330` |
+| `hintCross` | `#B0453C` | `#FF9C90` |
+| `hintKeep` | `#2F6E58` | `#9FE3B8` |
+| `hintStrike` | `#B0453C` | `#EE8A90` |
 
 ### 3.4 Klasik mavi
 
 Mevcut `lightColors` ve `darkColors` değerleri aynen kalır (Bölüm 9.1).
+
+Akıllı ipucu vurguları (tüm temalarda aynı belirteçler):
+
+| Belirteç | Açık | Koyu |
+|---|---|---|
+| `hintTarget` | `#BDEBCB` | `#1C5A3C` |
+| `hintBlocker` | `#FFC9CF` | `#5C1F33` |
+| `hintCross` | `#C21F32` | `#FF7B88` |
+| `hintKeep` | `#0B6338` | `#7FF0B0` |
+| `hintStrike` | `#C21F32` | `#FF6B78` |
 
 ## 4. Temaya bağlı biçim ayarları
 
@@ -163,6 +188,7 @@ Asıl yeri Faz 4'teki Ayarlar ekranı. Bu adımda **ana menüye geçici bir tema
 - `ink` ile `board` arasında, `onBg` ile `bg` arasında ve `selectedInk` ile `selected` arasında en az **4.5:1** kontrast olmalı. Bu oranları hesaplayan küçük bir birim testi yaz (`__tests__/theme/contrast.test.ts`); her tema ve görünüm için kontrol etsin.
 - `user` ile `board` arasında en az **3:1** olmalı (büyük rakamlar için yeterli).
 - Bir değer testi geçemezse rengi en az değiştirerek düzelt ve bu belgedeki tabloyu güncelle.
+- Akıllı ipucu vurguları: `ink`–`hintTarget` ve `ink`–`hintBlocker` en az **4.5:1**, `user`–`hintBlocker` en az **3:1**; ✕ işareti (`hintCross`) `board` ve `same` üzerinde en az **3:1**; vurgulu aday (`hintKeep`) `board` ve `same` üzerinde en az **4.5:1**; üstü çizili aday (`hintStrike`) `board` üzerinde en az **3:1** (üstü çizgiyle birlikte gösterilir).
 - Hatalı hücre yalnızca renkle değil, mevcut alt çizgi işaretiyle de belirtilmeye devam eder.
 
 ## 8. Kabul kriterleri

@@ -1,4 +1,4 @@
-import type { HintChain, Step, Technique } from '../engine';
+import type { Blocker, HintChain, Step, Technique } from '../engine';
 import { TECHNIQUE_LEVEL } from '../engine';
 
 /** Tekniklerin Türkçe adları (ipucu başlığı). */
@@ -32,7 +32,7 @@ const GEN_PL: Record<Kind, string> = {
 };
 
 /** [1, 2, 3] → "1, 2 ve 3" */
-function list(ds: number[]): string {
+function list(ds: (number | string)[]): string {
   return ds.length <= 1 ? ds.join('') : `${ds.slice(0, -1).join(', ')} ve ${ds[ds.length - 1]}`;
 }
 
@@ -44,7 +44,7 @@ export function explainStep(step: Step): string {
   const u = step.units[0];
   switch (step.technique) {
     case 'nakedSingle':
-      return `Bu hücreye yalnızca ${d} gelebilir: satırı, sütunu ve kutusu diğer rakamları dışarıda bırakıyor.`;
+      return `Bu hücreye yalnızca ${d} gelebilir.`;
     case 'hiddenSingle':
       return `Bu ${LOC[kindOf(u)]} ${d} yalnızca bir hücreye gidebilir.`;
     case 'nakedPair':
@@ -100,6 +100,72 @@ export function explainStep(step: Step): string {
   }
 }
 
+/** Kutuların konum adları ("sol üst kutuda"); oyuncular kutu numarasını bilmez. */
+const BOX_NAMES = [
+  'sol üst',
+  'üst orta',
+  'sağ üst',
+  'sol orta',
+  'orta',
+  'sağ orta',
+  'sol alt',
+  'alt orta',
+  'sağ alt',
+];
+
+/** Birimin sıra adıyla konumu: "2. satırda", "7. sütunda", "sol üst kutuda". */
+export function unitPlace(u: number): string {
+  if (u < 9) return `${u + 1}. satırda`;
+  if (u < 18) return `${u - 8}. sütunda`;
+  return `${BOX_NAMES[u - 18]} kutuda`;
+}
+
+const byUnit = (a: number, b: number) => a - b; // satırlar, sonra sütunlar, sonra kutular
+
+/** Notlarla veya önceki elemelerle (dolu bir hücre olmadan) dışlananlar için ortak ifade. */
+const BY_LOGIC = 'notlarla veya önceki elemelerle';
+
+/**
+ * Yerleştirmenin "neden"ini anlatan cümle (engelleyen rakamlar). Gizli tekte: diğer hücrelere
+ * rakamın neden gelemediği; tek adayda: diğer rakamların neden gelemediği.
+ */
+export function blockerSentence(step: Step): string {
+  const { digit: d } = step.placements[0];
+  const blockers = step.blockers ?? [];
+  if (step.technique === 'hiddenSingle') {
+    const excluded = step.excluded ?? [];
+    if (excluded.length === 0) return `Bu ${LOC[kindOf(step.units[0])]}ki tek boş hücre burası.`;
+    const covered = new Set(blockers.flatMap((b) => b.covers));
+    const rest = excluded.filter((e) => !covered.has(e)).length;
+    const units = [...new Set(blockers.map((b) => b.unit))].sort(byUnit);
+    if (units.length === 0) return `Diğer hücrelerden ${d} ${BY_LOGIC} silindi.`;
+    const main = `Diğer hücrelere ${d} gelemez: ${list(units.map(unitPlace))} zaten ${d} var.`;
+    return rest ? `${main} Kalan hücrelerden ${d} ${BY_LOGIC} silindi.` : main;
+  }
+  // Tek aday: birim birim hangi rakamların zaten bulunduğu.
+  const groups = new Map<number, number[]>();
+  for (const b of blockers) groups.set(b.unit, [...(groups.get(b.unit) ?? []), b.digit]);
+  const parts = [...groups.entries()]
+    .sort(([a], [b]) => byUnit(a, b))
+    .map(([u, ds]) => `${unitPlace(u)} ${list(ds.sort())}`);
+  const found = new Set(blockers.map((b) => b.digit));
+  const missing = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((e) => e !== d && !found.has(e));
+  if (parts.length === 0) return `Diğer rakamlar ${BY_LOGIC} silindi.`;
+  const main = `Başka rakam gelemez: ${parts.join('; ')} zaten var.`;
+  return missing.length ? `${main} ${list(missing)} ise ${BY_LOGIC} silindi.` : main;
+}
+
+/** Notlarda gösterilecek aday katmanı (aday eleyen tekniklerde). */
+export interface HintMark {
+  cell: number;
+  /** Gösterilecek adaylar (bit d = rakam d). */
+  mask: number;
+  /** Tekniği oluşturan adaylar (vurgulu). */
+  keep: number;
+  /** Silinecek adaylar (üstü çizili). */
+  strike: number;
+}
+
 export interface HintInfo {
   title: string;
   text: string;
@@ -108,31 +174,71 @@ export interface HintInfo {
   /** Yerleştirilecek rakam ve hücresi. */
   cell: number;
   digit: number;
+  /** Engelleyen dolu hücreler (ayrı vurgu). */
+  blockers: number[];
+  /** Rakamın gelemeyeceği hücreler (✕). */
+  crossed: number[];
+  /** Aday eleyen tekniklerde notlarda gösterilecek katman. */
+  marks: HintMark[];
+}
+
+const maskOf = (ds: number[]) => ds.reduce((m, d) => m | (1 << d), 0);
+const blockerCells = (bs: Blocker[] | undefined) => [...new Set((bs ?? []).map((b) => b.cell))];
+
+/** Eleme adımının notlarda nasıl görüneceği: desen adayları vurgulu, silinenler üstü çizili. */
+function marksFor(step: Step, before: number[]): HintMark[] {
+  const strike = new Map<number, number>();
+  for (const { cell, digit } of step.eliminations) {
+    strike.set(cell, (strike.get(cell) ?? 0) | (1 << digit));
+  }
+  const keepMask = maskOf(step.digits);
+  const pattern = new Set(step.highlightCells);
+  const cells = [...new Set([...step.highlightCells, ...strike.keys()])];
+  return cells
+    .filter((c) => before[c])
+    .map((c) => ({
+      cell: c,
+      mask: before[c],
+      keep: pattern.has(c) ? before[c] & keepMask : 0,
+      strike: strike.get(c) ?? 0,
+    }));
 }
 
 /**
- * Bir ipucu zincirini oyuncuya gösterilecek metne çevirir. Zincirde eleme adımı varsa en zoru
- * anlatılır ve sonuç olarak yerleştirme söylenir; yoksa yerleştirmenin kendisi anlatılır.
+ * Bir ipucu zincirini oyuncuya gösterilecek metne ve tahta katmanına çevirir. Zincirde eleme
+ * adımı varsa en zoru anlatılır (adayları notlarda gösterilir) ve sonuç olarak yerleştirme
+ * söylenir; yoksa yerleştirmenin kendisi anlatılır. Her durumda engelleyen rakamlar cümlesi
+ * eklenir ve engelleyenler, ✕ hücreleri tahtada gösterilir.
  */
 export function describeHint(chain: HintChain): HintInfo {
-  const { cell, digit } = chain.placement.placements[0];
-  if (chain.eliminations.length === 0) {
-    return {
-      title: TECHNIQUE_NAMES[chain.placement.technique],
-      text: explainStep(chain.placement),
-      cells: chain.placement.highlightCells,
-      cell,
-      digit,
-    };
-  }
-  const key = chain.eliminations.reduce((best, s) =>
-    TECHNIQUE_LEVEL[s.technique] > TECHNIQUE_LEVEL[best.technique] ? s : best,
-  );
-  return {
-    title: TECHNIQUE_NAMES[key.technique],
-    text: `${cap(explainStep(key))} Bu sayede seçili hücreye yalnızca ${digit} gelebilir.`,
-    cells: key.highlightCells,
+  const p = chain.placement;
+  const { cell, digit } = p.placements[0];
+  const why = blockerSentence(p);
+  const common = {
     cell,
     digit,
+    blockers: blockerCells(p.blockers),
+    crossed: p.excluded ?? [],
+  };
+  if (chain.eliminations.length === 0) {
+    return {
+      ...common,
+      title: TECHNIQUE_NAMES[p.technique],
+      text: `${explainStep(p)} ${why}`,
+      cells: p.highlightCells,
+      marks: [],
+    };
+  }
+  let k = 0;
+  chain.eliminations.forEach((s, i) => {
+    if (TECHNIQUE_LEVEL[s.technique] > TECHNIQUE_LEVEL[chain.eliminations[k].technique]) k = i;
+  });
+  const key = chain.eliminations[k];
+  return {
+    ...common,
+    title: TECHNIQUE_NAMES[key.technique],
+    text: `${cap(explainStep(key))} Bu sayede hedef hücreye yalnızca ${digit} gelebilir. ${why}`,
+    cells: key.highlightCells,
+    marks: marksFor(key, chain.before[k]),
   };
 }

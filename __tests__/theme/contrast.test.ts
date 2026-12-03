@@ -21,6 +21,15 @@ const PAIRS: [keyof Palette, keyof Palette, number][] = [
   ['onBg', 'bg', 4.5],
   ['selectedInk', 'selected', 4.5],
   ['user', 'board', 3],
+  // Akıllı ipucu vurguları (docs/TEMALAR.md Bölüm 7).
+  ['ink', 'hintTarget', 4.5],
+  ['ink', 'hintBlocker', 4.5],
+  ['user', 'hintBlocker', 3],
+  ['hintCross', 'board', 3],
+  ['hintCross', 'same', 3],
+  ['hintKeep', 'board', 4.5],
+  ['hintKeep', 'same', 4.5],
+  ['hintStrike', 'board', 3],
 ];
 
 describe('kontrast (docs/TEMALAR.md Bölüm 7)', () => {

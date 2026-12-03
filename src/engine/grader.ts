@@ -32,6 +32,25 @@ export interface Step {
   digits: number[];
   /** Desenin geçtiği birimler (UNITS indeksi: 0–8 satır, 9–17 sütun, 18–26 kutu). */
   units: number[];
+  /**
+   * Yalnızca nextPlacement'ın döndürdüğü yerleştirme adımında: rakamı başka yere sokmayan
+   * (gizli tek) ya da diğer rakamları bu hücreye sokmayan (tek aday) dolu hücreler.
+   */
+  blockers?: Blocker[];
+  /** Yalnızca gizli tek yerleştirmesinde: birimde rakamın gelemeyeceği diğer boş hücreler. */
+  excluded?: number[];
+}
+
+/** Bir rakamı bir veya birkaç hücreden dışlayan dolu hücre. */
+export interface Blocker {
+  /** Engelleyen (dolu) hücre. */
+  cell: number;
+  /** İçindeki rakam. */
+  digit: number;
+  /** Engellemenin geçtiği birim (UNITS indeksi): engelleyenle engellenen hücrenin ortak birimi. */
+  unit: number;
+  /** Bu engelleyenin dışladığı hücreler (gizli tek) veya hedef hücre (tek aday). */
+  covers: number[];
 }
 
 export interface GradeResult {
@@ -550,8 +569,75 @@ export function solvableFrom(from: LogicState, clues: CellDigit[], maxLevel: num
 export interface HintChain {
   /** Yerleştirmeden önce gereken eleme adımları (boş olabilir). */
   eliminations: Step[];
-  /** Yerleştirmeyi yapan adım (tek aday / gizli tek). */
+  /** eliminations[k] uygulanmadan hemen önceki aday maskeleri (notlarda göstermek için). */
+  before: number[][];
+  /** Yerleştirmeyi yapan adım (tek aday / gizli tek); blockers ve excluded doldurulmuş. */
   placement: Step;
+}
+
+/** Hücre i ile j'nin ortak birimi (önce satır, sonra sütun, sonra kutu); yoksa -1. */
+function sharedUnit(i: number, j: number, skip = -1): number {
+  const units = [ROW(R(i)), COL(C(i)), BOX(B(i))];
+  const other = [ROW(R(j)), COL(C(j)), BOX(B(j))];
+  for (const u of units) if (u !== skip && other.includes(u)) return u;
+  return -1;
+}
+
+/**
+ * Yerleştirme adımına "neden"i ekler (yalnızca ipucu için; derecelendirmenin sıcak yolunda
+ * çalışmaz). Gizli tekte: birimdeki diğer boş hücreleri ve onları açgözlü en az sayıda dolu
+ * hücreyle örten engelleyenleri; tek adayda: diğer rakamları içeren komşu hücreleri bulur.
+ * Dolu bir hücreyle açıklanamayan dışlamalar (notlar veya önceki elemeler) örtülmeden kalır.
+ */
+function annotatePlacement(s: State, step: Step): Step {
+  const { cell: target, digit: d } = step.placements[0];
+  if (step.technique === 'hiddenSingle') {
+    const u = step.units[0];
+    const excluded = UNITS[u].filter((i) => i !== target && s.values[i] === 0);
+    // Aday gruplar: (engelleyen, ortak birim) → örttüğü hücreler.
+    const groups = new Map<string, Blocker>();
+    for (const e of excluded) {
+      for (const p of PEERS[e]) {
+        if (s.values[p] !== d) continue;
+        const unit = sharedUnit(p, e, u);
+        if (unit < 0) continue;
+        const key = `${p}:${unit}`;
+        const g = groups.get(key) ?? { cell: p, digit: d, unit, covers: [] };
+        g.covers.push(e);
+        groups.set(key, g);
+      }
+    }
+    const left = new Set(excluded);
+    const blockers: Blocker[] = [];
+    while (left.size) {
+      let best: Blocker | null = null;
+      let bestN = 0;
+      for (const g of groups.values()) {
+        const n = g.covers.filter((e) => left.has(e)).length;
+        if (n > bestN) {
+          best = g;
+          bestN = n;
+        }
+      }
+      if (!best) break; // kalanlar dolu bir hücreyle açıklanamıyor (notlar / elemeler)
+      blockers.push({ ...best, covers: best.covers.filter((e) => left.has(e)) });
+      for (const e of best.covers) left.delete(e);
+    }
+    return { ...step, blockers, excluded };
+  }
+  // Tek aday: diğer her rakam için onu içeren bir komşu (satır, sütun, kutu sırasıyla).
+  const blockers: Blocker[] = [];
+  for (let e = 1; e <= 9; e++) {
+    if (e === d) continue;
+    for (const unit of [ROW(R(target)), COL(C(target)), BOX(B(target))]) {
+      const p = UNITS[unit].find((i) => s.values[i] === e);
+      if (p !== undefined) {
+        blockers.push({ cell: p, digit: e, unit, covers: [target] });
+        break;
+      }
+    }
+  }
+  return { ...step, blockers };
 }
 
 /** Zincirde en fazla bu kadar eleme adımı izlenir (pratikte birkaç adım yeter). */
@@ -572,11 +658,15 @@ export function nextPlacement(values: number[], candidates?: number[]): HintChai
   }
   const s: State = { values: values.slice(), cand, pos: null };
   const eliminations: Step[] = [];
+  const before: number[][] = [];
   while (eliminations.length <= MAX_CHAIN && !stuck(s) && s.values.includes(0)) {
     const step = findStep(s);
     if (!step) return null;
-    if (step.placements.length) return { eliminations, placement: step };
+    if (step.placements.length) {
+      return { eliminations, before, placement: annotatePlacement(s, step) };
+    }
     eliminations.push(step);
+    before.push(s.cand.slice());
     apply(s, step);
   }
   return null;
