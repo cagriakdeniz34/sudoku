@@ -598,7 +598,7 @@ Ana menü ──► Zorluk seçimi (alt sayfa) ──► Oyun ──► Sonuç s
 - **Yeni oyun** → alt sayfa açılır: Kolay / Orta / Zor / Uzman.
 - **Günlük bulmaca** — bugün çözüldüyse tik işareti, seri sayısı.
 - Alt kısımda İstatistikler ve Ayarlar ikonları.
-- Kayıtlı oyun varken "Yeni oyun" seçilirse onay sorulur: "Mevcut oyun silinecek."
+- "Yeni oyun" onay sormadan doğrudan zorluk seçimini açar; kayıtlı oyun varsa yenisiyle değişir (Devam et düğmesi zaten olduğu için yanlışlıkla değişmesi sorun sayılmaz).
 
 ### 8.2 Oyun ekranı (dikey, yukarıdan aşağıya)
 1. **Üst çubuk:** geri ok, zorluk etiketi, hata `0/3`, süre, duraklat düğmesi.
@@ -716,7 +716,7 @@ Prototipteki görünüm temel alınır: **kobalt mavisi zemin, beyaz tahta, gün
 ## 12. İstatistikler
 
 - Oyun kazanılınca/kaybedilince `statsStore.record(game)` çağrılır.
-- **Seri:** aynı zorlukta art arda kazanılan oyun sayısı; kayıp seriyi sıfırlar. Yarım bırakılıp silinen oyun kayıp sayılır.
+- **Seri:** aynı zorlukta art arda kazanılan oyun sayısı; kayıp seriyi sıfırlar. Yarım bırakılıp silinen oyun istatistiğe işlenmez (kayıp sayılmaz, seriyi bozmaz); yalnızca silinir.
 - `assisted` (otomatik not kullanılmış) oyunlar "oynanan"a sayılır ama en iyi süre rekoruna girmez.
 - Ortalama süre = `totalTimeMs / won`.
 
@@ -873,7 +873,7 @@ Her fazın altında Claude Code'a **aynen yapıştırabileceğin** bir komut ve 
 ### Faz 3 — Oyun döngüsü: kazanma, kaybetme, süre, ipucu, kayıt
 
 **Komut:**
-> Bölüm 4.8–4.11, 8.3, 8.6 ve 10'u uygula. Süre AppState ile arka planda dursun. Duraklatma tahtayı gizlesin. İpucu düğmesini aktif et (basit sürüm: doğru rakamı yazar). 3 hatada kaybetme, tüm hücreler doğruysa kazanma, ResultSheet alt sayfası. Oyunu AsyncStorage'a debounce'lu kaydet; uygulama yeniden açılınca ana menüde "Devam et" görünsün. Mevcut oyun varken yeni oyuna basınca onay iste.
+> Bölüm 4.8–4.11, 8.3, 8.6 ve 10'u uygula. Süre AppState ile arka planda dursun. Duraklatma tahtayı gizlesin. İpucu düğmesini aktif et (basit sürüm: doğru rakamı yazar). 3 hatada kaybetme, tüm hücreler doğruysa kazanma, ResultSheet alt sayfası. Oyunu AsyncStorage'a debounce'lu kaydet; uygulama yeniden açılınca ana menüde "Devam et" görünsün. Mevcut oyun varken yeni oyuna basınca onay iste. *(Sonradan kaldırıldı: bkz. Bölüm 8.1.)*
 
 **Kabul kriterleri:**
 - [ ] Uygulamayı tamamen kapatıp açınca oyun, süre ve notlar aynen geri geliyor.

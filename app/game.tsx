@@ -1,11 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Board, boardFootprint } from '../src/components/Board';
 import { GameHeader, HEADER_HEIGHT } from '../src/components/GameHeader';
-import { HintPanel } from '../src/components/HintPanel';
+import { HINT_PANEL_MIN, HintPanel } from '../src/components/HintPanel';
 import { NumberPad, PAD_HEIGHT } from '../src/components/NumberPad';
 import { ResultSheet } from '../src/components/ResultSheet';
 import { SheetButton } from '../src/components/SheetButton';
@@ -14,9 +14,12 @@ import { flushSave, useGameStore } from '../src/store/gameStore';
 import { useMistakeLimit, useSettingsStore } from '../src/store/settingsStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
+import { gameLayout } from '../src/utils/gameLayout';
 import { useGameHaptics } from '../src/utils/haptics';
 
 const GAP = 14;
+/** Araç çubuğu + tuş takımı bloğunun yüksekliği. */
+const CONTROLS_HEIGHT = TOOLBAR_HEIGHT + GAP + PAD_HEIGHT;
 
 export default function GameScreen() {
   const colors = useColors();
@@ -34,6 +37,8 @@ export default function GameScreen() {
   const hideCompletedDigits = useSettingsStore((s) => s.hideCompletedDigits);
   const showAutoNotes = useSettingsStore((s) => s.autoNotes);
   const hintOpen = useGameStore((s) => s.hintInfo !== null);
+  // Başlığın altındaki alanın ölçülen yüksekliği (ilk karede tahmin kullanılır).
+  const [measuredBody, setMeasuredBody] = useState(0);
 
   useGameHaptics();
 
@@ -59,13 +64,16 @@ export default function GameScreen() {
 
   const goMenu = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  // Tahta: genişliğin ~%94'ü; kısa ekranlarda tuş takımına yer kalacak şekilde küçülür (Bölüm 8.2).
-  const contentWidth = width - insets.left - insets.right;
-  const reserved =
-    insets.top + insets.bottom + HEADER_HEIGHT + TOOLBAR_HEIGHT + PAD_HEIGHT + GAP * 4;
-  const boardSize = Math.floor(
-    Math.max(200, Math.min(contentWidth * 0.94, height - reserved - boardFootprint(0))),
-  );
+  // Düzen (Bölüm 8.2): bkz. gameLayout. İpucu paneli açılınca tahta ne küçülür ne kayar.
+  const bodyHeight = measuredBody || height - insets.top - insets.bottom - HEADER_HEIGHT;
+  const { boardSize, topSpace, panelMax } = gameLayout({
+    contentWidth: width - insets.left - insets.right,
+    bodyHeight,
+    boardExtra: boardFootprint(0),
+    controlsHeight: CONTROLS_HEIGHT,
+    panelMin: HINT_PANEL_MIN,
+    gap: GAP,
+  });
 
   if (!gameId) {
     return (
@@ -89,7 +97,7 @@ export default function GameScreen() {
         {
           backgroundColor: colors.bg,
           paddingTop: insets.top,
-          paddingBottom: insets.bottom + GAP,
+          paddingBottom: insets.bottom,
           paddingLeft: insets.left,
           paddingRight: insets.right,
         },
@@ -104,7 +112,10 @@ export default function GameScreen() {
           onBack={goMenu}
         />
       </View>
-      <View style={styles.boardArea}>
+      <View
+        style={[styles.body, { paddingTop: topSpace, gap: GAP }]}
+        onLayout={(e) => setMeasuredBody(Math.round(e.nativeEvent.layout.height))}
+      >
         {paused ? (
           // Duraklatınca tahta gizlenir ki kopya çekilemesin (Bölüm 8.6).
           <View
@@ -133,26 +144,23 @@ export default function GameScreen() {
             showErrors={showMistakes}
           />
         )}
-      </View>
-      <View style={{ width: boardSize, gap: GAP }}>
-        {hintOpen ? (
-          // Akıllı ipucu açıklaması araç çubuğu + tuş takımının yerini alır (aynı yükseklik).
-          <HintPanel
-            height={TOOLBAR_HEIGHT + GAP + PAD_HEIGHT}
-            colors={colors}
-            themeStyle={themeStyle}
-          />
-        ) : (
-          <>
-            <Toolbar colors={colors} showAutoNotes={showAutoNotes} />
-            <NumberPad
-              width={boardSize}
-              colors={colors}
-              themeStyle={themeStyle}
-              hideCompletedDigits={hideCompletedDigits}
-            />
-          </>
-        )}
+        <View style={{ width: boardSize, gap: GAP }}>
+          {hintOpen ? (
+            // Akıllı ipucu açıklaması araç çubuğu + tuş takımının yerini alır; metne göre
+            // HINT_PANEL_MIN ile panelMax arasında büyür.
+            <HintPanel maxHeight={panelMax} colors={colors} themeStyle={themeStyle} />
+          ) : (
+            <>
+              <Toolbar colors={colors} showAutoNotes={showAutoNotes} />
+              <NumberPad
+                width={boardSize}
+                colors={colors}
+                themeStyle={themeStyle}
+                hideCompletedDigits={hideCompletedDigits}
+              />
+            </>
+          )}
+        </View>
       </View>
 
       <ResultSheet
@@ -167,7 +175,7 @@ export default function GameScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: 'center' },
-  boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, alignSelf: 'stretch', alignItems: 'center' },
   pausedBoard: { alignItems: 'center', justifyContent: 'center', gap: 20 },
   pausedTitle: { fontFamily: fonts.black, fontSize: 26 },
   resume: { width: '60%' },

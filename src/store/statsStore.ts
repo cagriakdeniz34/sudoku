@@ -87,7 +87,7 @@ export interface RecordResult {
   newRecord: boolean;
 }
 
-/** Saf hesap: biten (veya yarım bırakılan = kayıp) oyunu istatistiğe işler. */
+/** Saf hesap: biten (kazanılan/kaybedilen) oyunu istatistiğe işler. */
 export function applyResult(
   prev: DifficultyStats,
   game: GameState,
@@ -120,8 +120,6 @@ interface StatsStore {
   load(): Promise<void>;
   /** Kazanılan/kaybedilen oyunu kaydeder. */
   record(game: GameState): RecordResult;
-  /** Yarım bırakılıp silinen oyun kayıp sayılır (Bölüm 12). */
-  recordAbandoned(game: GameState): void;
   reset(): void;
 }
 
@@ -148,11 +146,6 @@ export const useStatsStore = create<StatsStore>()((set, get) => {
     record(game) {
       if (game.status === 'playing') return { newRecord: false };
       return write(game);
-    },
-
-    recordAbandoned(game) {
-      if (game.status !== 'playing') return;
-      write({ ...game, status: 'lost' });
     },
 
     reset() {

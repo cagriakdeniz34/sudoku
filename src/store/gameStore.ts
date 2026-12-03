@@ -180,13 +180,6 @@ const freshState = (game: GameState) => ({
 /** Yanlış rakamları silinmiş tablo: mantık yalnızca doğru bilgiden çalışır. */
 const correctValues = (g: GameState) => g.values.map((v, i) => (v === g.solution[i] ? v : 0));
 
-/** Oyuncunun yaptığı bir hamle var mı (dokunulmamış oyun yarım bırakılmış sayılmaz). */
-const hasProgress = (g: GameState) =>
-  g.mistakes > 0 ||
-  g.hintsUsed > 0 ||
-  g.notes.some((m) => m !== 0) ||
-  g.values.some((v, i) => v !== g.puzzle[i]);
-
 export const useGameStore = create<GameStore>()((set, get) => {
   /**
    * Tabloyu değiştirmeden önce anlık görüntü alır, yeni değerleri yazar ve
@@ -253,11 +246,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     newRecord: false,
 
     newGame(difficulty, seed) {
-      // Yarım bırakılıp silinen oyun kayıp sayılır (Bölüm 12).
-      const old = get().game;
-      if (old && old.mode === 'normal' && old.status === 'playing' && hasProgress(old)) {
-        useStatsStore.getState().recordAbandoned(foldTime(old, get().runningSince, Date.now()));
-      }
+      // Yarım bırakılan oyun yalnızca silinir; istatistiğe işlenmez (Bölüm 12).
       const symmetric = useSettingsStore.getState().symmetricPuzzles;
       const { puzzle, solution } =
         seed === undefined

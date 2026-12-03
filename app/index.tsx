@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '../src/components/BottomSheet';
@@ -12,8 +12,6 @@ import { useSettingsStore } from '../src/store/settingsStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts, givenFont, userFont } from '../src/theme/typography';
 import { DIFFICULTY_LABELS, formatTime } from '../src/utils/format';
-
-const SHEET_CLOSE_MS = 350;
 
 const DIFFICULTIES: Difficulty[] = ['kolay', 'orta', 'zor', 'uzman'];
 
@@ -161,16 +159,10 @@ export default function HomeScreen() {
     router.push('/game');
   };
 
+  // Onay sorulmaz (Bölüm 8.1): kayıtlı oyun varsa yenisiyle değişir; istatistiğe işlenmez.
   const choose = (d: Difficulty) => {
     setPickerOpen(false);
-    if (!saved) return start(d);
-    // iOS, kapanmakta olan bir Modal'ın üstünde Alert açmaz; sayfanın kaymasını bekle.
-    setTimeout(() => {
-      Alert.alert('Yeni oyun', 'Mevcut oyun silinecek.', [
-        { text: 'Vazgeç', style: 'cancel' },
-        { text: 'Yeni oyun', style: 'destructive', onPress: () => start(d) },
-      ]);
-    }, SHEET_CLOSE_MS);
+    start(d);
   };
 
   return (

@@ -126,17 +126,26 @@ describe('oyunla bağlantı', () => {
     expect(store().newRecord).toBe(false);
   });
 
-  it('hamle yapılmış oyun yarım bırakılınca kayıp sayılır; dokunulmamış oyun sayılmaz', () => {
+  it('yarım bırakılan oyun istatistiğe işlenmez: kayıp sayılmaz, seriyi bozmaz', () => {
     store().newGame('zor', 21);
-    store().newGame('zor', 22); // dokunulmamış: sayılmaz
-    expect(stats().zor.played).toBe(0);
+    winCurrent();
+    expect(stats().zor).toMatchObject({ played: 1, won: 1, currentStreak: 1 });
 
+    // Hamle yapılmış (rakam, not, hata, ipucu) oyun yenisiyle değişir.
+    store().newGame('zor', 22);
     const i = game().puzzle.indexOf(0);
     store().select(i);
+    store().input(game().solution[i]);
     store().toggleNoteMode();
+    store().select(game().puzzle.indexOf(0, i + 1));
     store().input(5);
+    store().hint();
+    store().hint();
+    expect(game().hintsUsed).toBe(1);
+    const before = stats();
     store().newGame('zor', 23);
-    expect(stats().zor).toMatchObject({ played: 1, won: 0, currentStreak: 0 });
+    expect(stats()).toBe(before);
+    expect(stats().zor).toMatchObject({ played: 1, won: 1, currentStreak: 1 });
   });
 });
 
