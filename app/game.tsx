@@ -7,7 +7,7 @@ import { GameHeader, HEADER_HEIGHT } from '../src/components/GameHeader';
 import { NumberPad, PAD_HEIGHT } from '../src/components/NumberPad';
 import { Toolbar, TOOLBAR_HEIGHT } from '../src/components/Toolbar';
 import { useGameStore } from '../src/store/gameStore';
-import { useColors } from '../src/theme/colors';
+import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
 
 const GAP = 14;
@@ -16,6 +16,7 @@ const MISTAKE_LIMIT = 3;
 
 export default function GameScreen() {
   const colors = useColors();
+  const themeStyle = useThemeStyle();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const hasGame = useGameStore((s) => s.game !== null);
@@ -63,7 +64,7 @@ export default function GameScreen() {
         <GameHeader colors={colors} mistakeLimit={MISTAKE_LIMIT} onBack={onBack} />
       </View>
       <View style={styles.boardArea}>
-        <Board size={boardSize} colors={colors} />
+        <Board size={boardSize} colors={colors} themeStyle={themeStyle} />
         {won ? (
           // Geçici: sonuç sayfası Faz 3'te gelecek.
           <Text style={[styles.message, { color: colors.onBg }]}>
@@ -73,7 +74,7 @@ export default function GameScreen() {
       </View>
       <View style={{ width: boardSize, gap: GAP }}>
         <Toolbar colors={colors} />
-        <NumberPad width={boardSize} colors={colors} />
+        <NumberPad width={boardSize} colors={colors} themeStyle={themeStyle} />
       </View>
     </View>
   );

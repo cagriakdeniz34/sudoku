@@ -2,21 +2,27 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { remainingCount, useGameStore } from '../store/gameStore';
-import type { Palette } from '../theme/colors';
-import { fonts } from '../theme/typography';
+import type { Palette, ThemeStyle } from '../theme/colors';
+import { fonts, userFont } from '../theme/typography';
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const GAP = 4;
-const KEY_SHADOW = 4;
 export const PAD_HEIGHT = 60;
+
+/** docs/TEMALAR.md Bölüm 4: hard = 4 px gölge, 3 px iner; soft = 2 px gölge, 1 px iner + kararır. */
+const KEY_SHADOW = {
+  hard: { depth: 4, press: 3, pressedOpacity: 1 },
+  soft: { depth: 2, press: 1, pressedOpacity: 0.85 },
+} as const;
 
 interface Props {
   width: number;
   colors: Palette;
+  themeStyle: ThemeStyle;
   hideCompletedDigits?: boolean;
 }
 
-export function NumberPad({ width, colors, hideCompletedDigits = true }: Props) {
+export function NumberPad({ width, colors, themeStyle, hideCompletedDigits = true }: Props) {
   const game = useGameStore((s) => s.game);
   const input = useGameStore((s) => s.input);
   const noteMode = useGameStore((s) => s.noteMode);
@@ -27,6 +33,8 @@ export function NumberPad({ width, colors, hideCompletedDigits = true }: Props) 
   );
 
   const keyWidth = (width - GAP * 8) / 9;
+  const shadow = KEY_SHADOW[themeStyle.keyShadow];
+  const radius = themeStyle.radius;
 
   return (
     <View style={[styles.row, { width }]}>
@@ -42,30 +50,38 @@ export function NumberPad({ width, colors, hideCompletedDigits = true }: Props) 
             accessibilityLabel={`${d}, ${left} tane kaldı`}
             accessibilityElementsHidden={hidden}
             importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
-            style={[
-              styles.keyBase,
-              {
-                width: keyWidth,
-                height: PAD_HEIGHT,
-                backgroundColor: colors.bgShadow,
-                opacity: hidden ? 0 : 1,
-              },
-            ]}
+            style={{
+              width: keyWidth,
+              height: PAD_HEIGHT,
+              borderRadius: radius,
+              // Tuş gövdesinin altında kalan kısım düz gölge olarak görünür.
+              backgroundColor: colors.bgShadow,
+              opacity: hidden ? 0 : 1,
+            }}
           >
             {({ pressed }) => (
               <View
                 style={[
                   styles.key,
                   {
-                    height: PAD_HEIGHT - KEY_SHADOW,
+                    height: PAD_HEIGHT - shadow.depth,
+                    borderRadius: radius,
                     backgroundColor: colors.board,
-                    transform: [{ translateY: pressed ? 3 : 0 }],
+                    // Soft temada yarı saydam gövde, alttaki bgShadow ile hafifçe kararır.
+                    opacity: pressed ? shadow.pressedOpacity : 1,
+                    transform: [{ translateY: pressed ? shadow.press : 0 }],
                   },
                 ]}
               >
                 <Text
                   allowFontScaling={false}
-                  style={[styles.digit, { color: noteMode ? colors.note : colors.user }]}
+                  style={[
+                    styles.digit,
+                    {
+                      color: noteMode ? colors.note : colors.user,
+                      fontFamily: userFont(themeStyle),
+                    },
+                  ]}
                 >
                   {d}
                 </Text>
@@ -83,8 +99,7 @@ export function NumberPad({ width, colors, hideCompletedDigits = true }: Props) 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  keyBase: { borderRadius: 12 },
-  key: { borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  digit: { fontFamily: fonts.bold, fontSize: 28, includeFontPadding: false },
+  key: { alignItems: 'center', justifyContent: 'center' },
+  digit: { fontSize: 28, includeFontPadding: false },
   count: { fontFamily: fonts.bold, fontSize: 11, includeFontPadding: false },
 });

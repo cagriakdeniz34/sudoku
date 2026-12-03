@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Palette } from '../theme/colors';
-import { digitSize, fonts, noteSize } from '../theme/typography';
+import type { Palette, ThemeStyle } from '../theme/colors';
+import { digitSize, fonts, givenFont, noteSize, userFont } from '../theme/typography';
 
 export type Highlight = 'none' | 'peer' | 'same' | 'selected';
 
@@ -15,6 +15,7 @@ export interface CellProps {
   error: boolean;
   highlight: Highlight;
   colors: Palette;
+  themeStyle: ThemeStyle;
   onPress: (index: number) => void;
 }
 
@@ -45,6 +46,7 @@ function CellView({
   error,
   highlight,
   colors,
+  themeStyle,
   onPress,
 }: CellProps) {
   const bg = error
@@ -81,7 +83,7 @@ function CellView({
           style={{
             color: ink,
             fontSize: digitSize(size),
-            fontFamily: given ? fonts.extraBold : fonts.bold,
+            fontFamily: given ? givenFont(themeStyle) : userFont(themeStyle),
             includeFontPadding: false,
           }}
         >

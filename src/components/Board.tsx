@@ -3,18 +3,16 @@ import { StyleSheet, View } from 'react-native';
 
 import { B, C, R } from '../engine';
 import { isWrong, useGameStore } from '../store/gameStore';
-import type { Palette } from '../theme/colors';
+import type { Palette, ThemeStyle } from '../theme/colors';
 import { Cell, type Highlight } from './Cell';
 
-const OUTER = 3;
 const THIN = 1;
-const THICK = 2;
-const RADIUS = 12;
 const BASE_SHADOW = 12;
 
 interface Props {
   size: number;
   colors: Palette;
+  themeStyle: ThemeStyle;
   highlightPeers?: boolean;
   highlightSameDigits?: boolean;
 }
@@ -30,12 +28,19 @@ interface Visual {
 /** Tahtanın kaplayacağı toplam yükseklik (taban gölgesi dahil). */
 export const boardFootprint = (size: number): number => size + BASE_SHADOW;
 
-export function Board({ size, colors, highlightPeers = true, highlightSameDigits = true }: Props) {
+export function Board({
+  size,
+  colors,
+  themeStyle,
+  highlightPeers = true,
+  highlightSameDigits = true,
+}: Props) {
   const game = useGameStore((s) => s.game);
   const selected = useGameStore((s) => s.selected);
   const select = useGameStore((s) => s.select);
 
-  const cellSize = (size - OUTER * 2 - THIN * 6 - THICK * 2) / 9;
+  const { radius, borderOuter, borderBox } = themeStyle;
+  const cellSize = (size - borderOuter * 2 - THIN * 6 - borderBox * 2) / 9;
 
   const visuals = useMemo<Visual[]>(() => {
     if (!game) return [];
@@ -63,7 +68,7 @@ export function Board({ size, colors, highlightPeers = true, highlightSameDigits
 
   if (!game) return null;
 
-  const sep = (k: number) => (k === 2 || k === 5 ? THICK : THIN);
+  const sep = (k: number) => (k === 2 || k === 5 ? borderBox : THIN);
   const sepColor = (k: number) => (k === 2 || k === 5 ? colors.thick : colors.line);
 
   return (
@@ -71,7 +76,13 @@ export function Board({ size, colors, highlightPeers = true, highlightSameDigits
       <View
         style={[
           styles.shadow,
-          { top: BASE_SHADOW, width: size, height: size, backgroundColor: colors.bgShadow },
+          {
+            top: BASE_SHADOW,
+            width: size,
+            height: size,
+            backgroundColor: colors.bgShadow,
+            borderRadius: radius,
+          },
         ]}
       />
       <View
@@ -81,6 +92,8 @@ export function Board({ size, colors, highlightPeers = true, highlightSameDigits
           {
             width: size,
             height: size,
+            borderWidth: borderOuter,
+            borderRadius: radius,
             borderColor: colors.thick,
             backgroundColor: colors.board,
           },
@@ -103,6 +116,7 @@ export function Board({ size, colors, highlightPeers = true, highlightSameDigits
                       error={v.error}
                       highlight={v.highlight}
                       colors={colors}
+                      themeStyle={themeStyle}
                       onPress={onPress}
                     />
                     {c < 8 ? (
@@ -121,7 +135,7 @@ export function Board({ size, colors, highlightPeers = true, highlightSameDigits
 }
 
 const styles = StyleSheet.create({
-  shadow: { position: 'absolute', left: 0, borderRadius: RADIUS },
-  board: { borderWidth: OUTER, borderRadius: RADIUS, overflow: 'hidden' },
+  shadow: { position: 'absolute', left: 0 },
+  board: { overflow: 'hidden' },
   row: { flexDirection: 'row' },
 });

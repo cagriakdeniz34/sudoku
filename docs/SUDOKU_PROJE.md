@@ -509,7 +509,8 @@ export interface Settings {
   showTimer: boolean;
   haptics: boolean;
   sound: boolean;
-  theme: 'sistem' | 'açık' | 'koyu';
+  themeId: 'lavanta' | 'adacayi' | 'kum' | 'klasik'; // bkz. docs/TEMALAR.md
+  appearance: 'sistem' | 'acik' | 'koyu';
   symmetricPuzzles: boolean;
 }
 
@@ -616,6 +617,8 @@ Bölüm 11'deki tüm ayarlar, gruplu liste halinde. En altta sürüm numarası.
 
 ## 9. Görsel tasarım sistemi
 
+> **Değiştirilebilir temalar:** Renk paletleri, temaya bağlı biçim değerleri (köşe yarıçapı, çizgi kalınlıkları, rakam ağırlıkları, tuş gölgesi) ve görünüm (Sistem / Açık / Koyu) için **docs/TEMALAR.md** geçerlidir. Varsayılan tema "Lavanta sis"tir; aşağıdaki kobalt renkler artık "Klasik mavi" temasıdır. Çelişki olursa tema konusunda docs/TEMALAR.md esas alınır.
+
 Prototipteki görünüm temel alınır: **kobalt mavisi zemin, beyaz tahta, güneş sarısı seçim.**
 
 ### 9.1 Renkler
@@ -696,7 +699,8 @@ Prototipteki görünüm temel alınır: **kobalt mavisi zemin, beyaz tahta, gün
 | Süreyi göster | Açık | Süre arka planda yine tutulur |
 | Titreşim | Açık | |
 | Ses | Kapalı | |
-| Tema | Sistem | Sistem / Açık / Koyu |
+| Tema | Lavanta | Lavanta / Adaçayı / Kum / Klasik (bkz. docs/TEMALAR.md) |
+| Görünüm | Sistem | Sistem / Açık / Koyu |
 | Simetrik bulmacalar | Açık | |
 
 ---

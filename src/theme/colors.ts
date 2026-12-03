@@ -1,6 +1,9 @@
 import { useColorScheme } from 'react-native';
 
-/** Bölüm 9.1 renk belirteçleri. */
+import { useSettingsStore } from '../store/settingsStore';
+import { THEMES, type Appearance, type ThemeId } from './palettes';
+
+/** Renk belirteçleri (docs/TEMALAR.md Bölüm 3). */
 export interface Palette {
   bg: string;
   bgShadow: string;
@@ -17,45 +20,45 @@ export interface Palette {
   errorBg: string;
   note: string;
   onBg: string;
+  /** Zemin üstündeki durum çubuğu ikonlarının rengi. */
+  statusBar: 'light' | 'dark';
 }
 
-export const lightColors: Palette = {
-  bg: '#2F5BEA',
-  bgShadow: '#2449C9',
-  board: '#FFFFFF',
-  ink: '#14213D',
-  user: '#2F5BEA',
-  line: '#C7D0E8',
-  thick: '#14213D',
-  peer: '#E9EEFF',
-  same: '#C8D5FF',
-  selected: '#FFD23F',
-  selectedInk: '#14213D',
-  error: '#D62839',
-  errorBg: '#FFE1E4',
-  note: '#5B6890',
-  onBg: '#FFFFFF',
-};
+/** Renk dışı, temaya bağlı biçim değerleri (docs/TEMALAR.md Bölüm 4). */
+export interface ThemeStyle {
+  radius: number;
+  borderOuter: number;
+  borderBox: number;
+  givenWeight: 'extraBold' | 'bold';
+  userWeight: 'bold' | 'semiBold';
+  keyShadow: 'hard' | 'soft';
+}
 
-export const darkColors: Palette = {
-  bg: '#0D1633',
-  bgShadow: '#0A1129',
-  board: '#141E40',
-  ink: '#E8ECFF',
-  user: '#8FB0FF',
-  line: '#2A3766',
-  thick: '#8A9BD6',
-  peer: '#1B2752',
-  same: '#2D3F80',
-  selected: '#FFD23F',
-  selectedInk: '#14213D',
-  error: '#FF6B78',
-  errorBg: '#4A1622',
-  note: '#9AA8D8',
-  onBg: '#FFFFFF',
-};
+/** Görünüm ayarı ve telefon temasından koyu mod kararı. */
+export function resolveDark(appearance: Appearance, system: string | null | undefined): boolean {
+  if (appearance === 'acik') return false;
+  if (appearance === 'koyu') return true;
+  return system === 'dark';
+}
 
-/** Sistem temasına göre paleti döner. (Faz 4'te ayarlardaki tema seçimi de hesaba katılacak.) */
+export function getPalette(themeId: ThemeId, dark: boolean): Palette {
+  const t = THEMES[themeId];
+  return dark ? t.dark : t.light;
+}
+
+/** O anki görünümün koyu olup olmadığı ("sistem"de telefonu izler). */
+export function useIsDark(): boolean {
+  const appearance = useSettingsStore((s) => s.appearance);
+  const system = useColorScheme();
+  return resolveDark(appearance, system);
+}
+
 export function useColors(): Palette {
-  return useColorScheme() === 'dark' ? darkColors : lightColors;
+  const themeId = useSettingsStore((s) => s.themeId);
+  return getPalette(themeId, useIsDark());
+}
+
+export function useThemeStyle(): ThemeStyle {
+  const themeId = useSettingsStore((s) => s.themeId);
+  return THEMES[themeId].style;
 }
