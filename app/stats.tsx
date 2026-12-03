@@ -11,7 +11,9 @@ import {
   dailyStreakNow,
   useStatsStore,
   winRate,
+  type Stats,
 } from '../src/store/statsStore';
+import { OUTCOME_TEXT, resultLine } from '../src/utils/duel';
 import { localDateKey } from '../src/utils/daily';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
@@ -39,15 +41,103 @@ function Tile({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Bölüm 8.4 ve 12 — zorluk sekmeli istatistikler. */
+type Tab = Difficulty | 'duello';
+const TABS: { id: Tab; label: string }[] = [
+  ...STAT_DIFFICULTIES.map((d) => ({ id: d as Tab, label: DIFFICULTY_LABELS[d] })),
+  { id: 'duello', label: 'Düellolar' },
+];
+
+/** Faz 9.7 — düello geçmişi ve haftalık turnuva sonuçları. */
+function DuelsPanel({ stats }: { stats: Stats }) {
+  const colors = useColors();
+  const { radius } = useThemeStyle();
+  const { duels, weekly } = stats;
+  const card = [styles.daily, { backgroundColor: colors.board, borderRadius: radius }];
+  return (
+    <>
+      <View style={styles.grid}>
+        <Tile label="Kazanılan" value={String(duels.won)} />
+        <Tile label="Kaybedilen" value={String(duels.lost)} />
+        <Tile label="Berabere" value={String(duels.drawn)} />
+        <Tile label="Toplam" value={String(duels.won + duels.lost + duels.drawn)} />
+      </View>
+
+      <View style={card}>
+        <Text accessibilityRole="header" style={[styles.dailyTitle, { color: colors.ink }]}>
+          Son düellolar
+        </Text>
+        {duels.recent.length === 0 ? (
+          <Text style={[styles.dailyText, { color: colors.note }]}>
+            Henüz düello yok. Kodlu bir bulmacayı çözünce sonuç sayfasından arkadaşını davet et.
+          </Text>
+        ) : (
+          duels.recent.map((d) => (
+            <View
+              key={d.id}
+              accessible
+              accessibilityLabel={`${DIFFICULTY_LABELS[d.difficulty]}, kod ${d.code}. Sen: ${
+                d.won ? resultLine(d.me) : 'hata hakkı doldu'
+              }. ${d.opponent ?? 'Rakip'}: ${resultLine(d.them)}. ${OUTCOME_TEXT[d.outcome]}`}
+              style={[styles.listRow, { borderColor: colors.line }]}
+            >
+              <View style={styles.listHead}>
+                <Text style={[styles.listTitle, { color: colors.ink }]}>
+                  {DIFFICULTY_LABELS[d.difficulty]} · {d.code}
+                </Text>
+                <Text
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: d.outcome === 'kazandin' ? colors.selected : colors.peer,
+                      color: d.outcome === 'kazandin' ? colors.selectedInk : colors.ink,
+                    },
+                  ]}
+                >
+                  {OUTCOME_TEXT[d.outcome]}
+                </Text>
+              </View>
+              <Text style={[styles.dailyText, { color: colors.note }]}>
+                Sen: {d.won ? formatTime(d.me.timeMs) : 'hata hakkı doldu'} ·{' '}
+                {d.opponent ?? 'Rakip'}: {formatTime(d.them.timeMs)}
+              </Text>
+            </View>
+          ))
+        )}
+      </View>
+
+      <View style={card}>
+        <Text accessibilityRole="header" style={[styles.dailyTitle, { color: colors.ink }]}>
+          Haftalık turnuva
+        </Text>
+        {weekly.length === 0 ? (
+          <Text style={[styles.dailyText, { color: colors.note }]}>Henüz deneme yok.</Text>
+        ) : (
+          weekly.map((w) => (
+            <Text key={w.week} style={[styles.dailyText, { color: colors.note }]}>
+              {w.week} · {w.best ? `En iyi ${resultLine(w.best)}` : 'Çözülmedi'} · {w.attempts}{' '}
+              deneme
+            </Text>
+          ))
+        )}
+      </View>
+
+      <Text style={[styles.footnote, { color: colors.onBg }]}>
+        Kodlu, düello ve haftalık oyunlar zorluk istatistiklerine girmez. Düello sonuçları
+        bağlantıdaki bilgiye dayanır; bu bir arkadaş oyunu, hile denetimi yok.
+      </Text>
+    </>
+  );
+}
+
+/** Bölüm 8.4, 12 ve Faz 9.7 — zorluk sekmeli istatistikler ve düellolar. */
 export default function StatsScreen() {
   const colors = useColors();
   const { radius } = useThemeStyle();
   const insets = useSafeAreaInsets();
   const stats = useStatsStore((s) => s.stats);
   const reset = useStatsStore((s) => s.reset);
-  const [tab, setTab] = useState<Difficulty>('kolay');
-  const s = stats[tab];
+  const [tab, setTab] = useState<Tab>('kolay');
+  const s = stats[tab === 'duello' ? 'kolay' : tab];
   const rate = winRate(s);
   const avg = averageTime(s);
   const dash = '—';
@@ -66,7 +156,8 @@ export default function StatsScreen() {
   const confirmReset = () =>
     confirmAction({
       title: 'İstatistikleri sıfırla',
-      message: 'Tüm zorluklardaki istatistikler silinecek.',
+      message:
+        'Tüm zorluklardaki istatistikler, günlük seri, düello geçmişi ve haftalık sonuçlar silinecek.',
       confirmText: 'Sıfırla',
       destructive: true,
       onConfirm: reset,
@@ -89,12 +180,12 @@ export default function StatsScreen() {
         accessibilityRole="tablist"
         style={[styles.tabs, { backgroundColor: colors.bgShadow, borderRadius: radius }]}
       >
-        {STAT_DIFFICULTIES.map((d) => {
-          const active = d === tab;
+        {TABS.map(({ id, label }) => {
+          const active = id === tab;
           return (
             <Pressable
-              key={d}
-              onPress={() => setTab(d)}
+              key={id}
+              onPress={() => setTab(id)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               style={[
@@ -103,8 +194,12 @@ export default function StatsScreen() {
                 active && { backgroundColor: colors.board },
               ]}
             >
-              <Text style={[styles.tabText, { color: active ? colors.user : colors.onBg }]}>
-                {DIFFICULTY_LABELS[d]}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.tabText, { color: active ? colors.user : colors.onBg }]}
+              >
+                {label}
               </Text>
             </Pressable>
           );
@@ -115,11 +210,15 @@ export default function StatsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.grid}>
-          {tiles.map(([label, value]) => (
-            <Tile key={label} label={label} value={value} />
-          ))}
-        </View>
+        {tab === 'duello' ? (
+          <DuelsPanel stats={stats} />
+        ) : (
+          <View style={styles.grid}>
+            {tiles.map(([label, value]) => (
+              <Tile key={label} label={label} value={value} />
+            ))}
+          </View>
+        )}
 
         <View style={[styles.daily, { backgroundColor: colors.board, borderRadius: radius }]}>
           <Text style={[styles.dailyTitle, { color: colors.ink }]}>Günlük bulmaca serisi</Text>
@@ -141,8 +240,26 @@ export default function StatsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   tabs: { flexDirection: 'row', padding: 3, marginTop: 4 },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontFamily: fonts.black, fontSize: 15 },
+  tab: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  tabText: { fontFamily: fonts.black, fontSize: 14 },
+  listRow: { paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, gap: 2 },
+  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  listTitle: { fontFamily: fonts.black, fontSize: 15, flexShrink: 1 },
+  chip: {
+    fontFamily: fonts.black,
+    fontSize: 13,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  footnote: { fontFamily: fonts.bold, fontSize: 13, textAlign: 'center', paddingHorizontal: 8 },
   content: { gap: 16, paddingTop: 16 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {

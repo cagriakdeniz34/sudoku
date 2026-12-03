@@ -178,3 +178,46 @@ describe('kalıcılık ve sıfırlama', () => {
     expect(JSON.parse((await AsyncStorage.getItem(KEYS.stats))!)).toEqual(emptyStats());
   });
 });
+
+describe('düello ve haftalık kayıtlarının doğrulanması (Faz 9.7)', () => {
+  const duel = {
+    id: 'a',
+    code: 'K7M-2QX-4AB',
+    difficulty: 'zor',
+    opponent: 'Çağrı',
+    me: { timeMs: 1000, mistakes: 0, hints: 0 },
+    them: { timeMs: 2000, mistakes: 1, hints: 0 },
+    won: true,
+    outcome: 'kazandin',
+    at: 1,
+  };
+
+  it('geçerli kayıtlar korunur, bozuklar atılır, haftalar tekilleşip yeniden eskiye sıralanır', () => {
+    const parsed = parseStats({
+      duels: {
+        recent: [duel, { ...duel, id: 5 }, { ...duel, outcome: 'belki' }, null],
+        won: 3,
+        lost: -1,
+        drawn: 'x',
+      },
+      weekly: [
+        { week: '2026-W48', attempts: 2, best: null },
+        { week: '2026-W49', attempts: 1, best: { timeMs: 5, mistakes: 0, hints: 0 } },
+        { week: '2026-W49', attempts: 9, best: null },
+        { week: 'bozuk', attempts: 1 },
+      ],
+    });
+    expect(parsed.duels).toEqual({ recent: [duel], won: 3, lost: 0, drawn: 0 });
+    expect(parsed.weekly.map((w) => [w.week, w.attempts])).toEqual([
+      ['2026-W49', 1],
+      ['2026-W48', 2],
+    ]);
+  });
+
+  it('düello geçmişi en fazla 30 kayıt tutar; sayaçlar devam eder', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ ...duel, id: String(i) }));
+    const parsed = parseStats({ duels: { recent: many, won: 40, lost: 0, drawn: 0 } });
+    expect(parsed.duels.recent).toHaveLength(30);
+    expect(parsed.duels.won).toBe(40);
+  });
+});

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { liveElapsed, useGameStore } from '../store/gameStore';
+import { liveElapsed, useGameStore, type GameMode } from '../store/gameStore';
 import type { Palette } from '../theme/colors';
 import { fonts } from '../theme/typography';
 import { DIFFICULTY_LABELS, formatTime } from '../utils/format';
@@ -16,14 +16,23 @@ interface Props {
   showMistakes?: boolean;
   showTimer?: boolean;
   onBack: () => void;
+  /** Zorluk etiketine dokununca (bulmaca kodu sayfası, Faz 9.3). */
+  onCodePress?: () => void;
 }
+
+const MODE_PREFIX: Record<GameMode, string> = {
+  normal: '',
+  daily: 'Günlük · ',
+  weekly: 'Haftalık · ',
+  code: 'Kodlu · ',
+};
 
 /**
  * Süre store'da "kaydedilmiş süre + işlemeye başladığı an" olarak tutulur; burada yalnızca
  * saniyede bir yeniden çizilir. Kazanma/kaybetme/duraklatma anında store süreyi kendisi
  * katladığı için hiçbir saniye kaybolmaz.
  */
-function useLiveElapsed(): number {
+export function useLiveElapsed(flush = true): number {
   const game = useGameStore((s) => s.game);
   const runningSince = useGameStore((s) => s.runningSince);
   const tick = useGameStore((s) => s.tick);
@@ -35,10 +44,11 @@ function useLiveElapsed(): number {
     let seconds = 0;
     const id = setInterval(() => {
       setNow(Date.now());
-      if (++seconds % FLUSH_EVERY_S === 0) tick();
+      // Süreyi store'a yalnızca başlık aktarır (rakip satırı gibi ikinci okuyucular aktarmaz).
+      if (flush && ++seconds % FLUSH_EVERY_S === 0) tick();
     }, 1000);
     return () => clearInterval(id);
-  }, [running, tick]);
+  }, [running, tick, flush]);
 
   return liveElapsed({ game, runningSince }, Math.max(now, runningSince ?? 0));
 }
@@ -49,9 +59,10 @@ export function GameHeader({
   showMistakes = true,
   showTimer = true,
   onBack,
+  onCodePress,
 }: Props) {
   const difficulty = useGameStore((s) => s.game?.difficulty);
-  const daily = useGameStore((s) => s.game?.mode === 'daily');
+  const mode = useGameStore((s) => (s.game?.duel ? 'duel' : (s.game?.mode ?? 'normal')));
   const mistakes = useGameStore((s) => s.game?.mistakes ?? 0);
   const playing = useGameStore((s) => s.game?.status === 'playing');
   const paused = useGameStore((s) => s.paused);
@@ -59,6 +70,8 @@ export function GameHeader({
   const resume = useGameStore((s) => s.resume);
   const elapsed = useLiveElapsed();
   const text = { color: colors.onBg };
+  const prefix = mode === 'duel' ? 'Düello · ' : MODE_PREFIX[mode];
+  const label = difficulty ? `${prefix}${DIFFICULTY_LABELS[difficulty]}` : '';
 
   return (
     <View style={[styles.row, { height: HEADER_HEIGHT }]}>
@@ -71,9 +84,19 @@ export function GameHeader({
       >
         <Text style={[styles.icon, text]}>‹</Text>
       </Pressable>
-      <Text style={[styles.difficulty, text]} numberOfLines={1} accessibilityRole="header">
-        {difficulty ? `${daily ? 'Günlük · ' : ''}${DIFFICULTY_LABELS[difficulty]}` : ''}
-      </Text>
+      <Pressable
+        onPress={onCodePress}
+        disabled={!onCodePress}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={label ? `${label}. Bulmaca kodunu göster` : undefined}
+        style={styles.difficultyButton}
+      >
+        <Text style={[styles.difficulty, text]} numberOfLines={1} accessibilityRole="header">
+          {label}
+          {label && onCodePress ? <Text style={styles.codeHint}> ⓘ</Text> : null}
+        </Text>
+      </Pressable>
       {showMistakes ? (
         <Text
           style={[styles.info, text]}
@@ -112,7 +135,9 @@ const styles = StyleSheet.create({
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   icon: { fontSize: 36, fontFamily: fonts.bold, lineHeight: 40 },
   pause: { fontSize: 18, fontFamily: fonts.black, letterSpacing: -1 },
-  difficulty: { flex: 1, fontSize: 18, fontFamily: fonts.black },
+  difficultyButton: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  difficulty: { fontSize: 18, fontFamily: fonts.black },
+  codeHint: { fontSize: 14, fontFamily: fonts.bold },
   info: { fontSize: 15, fontFamily: fonts.bold },
   time: { minWidth: 48, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

@@ -1,12 +1,18 @@
-import { generate, mulberry32, seedFromString, type Difficulty, type Puzzle } from '../engine';
+import {
+  SEEDED_SYMMETRIC,
+  seedFromString,
+  seededPuzzle,
+  type Difficulty,
+  type Puzzle,
+} from '../engine';
 
 /**
  * Bölüm 13 — günlük bulmaca. Her gün herkes için aynı bulmaca: tohum yerel tarihten gelir ve
  * üretim ayarlardan bağımsızdır (simetri sabit), böylece iki cihaz aynı gün aynı bulmacayı açar.
  */
 
-/** Günlük bulmaca her zaman simetrik üretilir (oyuncunun simetri ayarı etkilemez). */
-export const DAILY_SYMMETRIC = true;
+/** Günlük bulmaca her zaman simetrik üretilir (oyuncunun simetri ayarı etkilemez; bkz. seeded). */
+export const DAILY_SYMMETRIC = SEEDED_SYMMETRIC;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -40,7 +46,5 @@ export const dailySeed = (key: string): number => seedFromString(`sudoku-${key}`
 
 /** O günün bulmacası (belirlenimci). Uzman gününde birkaç yüz ms sürebilir; bkz. dailyCache. */
 export function dailyPuzzle(key: string): Puzzle {
-  return generate(dailyDifficulty(key), mulberry32(dailySeed(key)), {
-    symmetric: DAILY_SYMMETRIC,
-  });
+  return seededPuzzle(dailyDifficulty(key), dailySeed(key));
 }

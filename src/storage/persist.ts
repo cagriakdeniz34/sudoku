@@ -6,6 +6,10 @@ export const KEYS = {
   settings: 'sudoku:v1:settings',
   stats: 'sudoku:v1:stats',
   pregen: 'sudoku:v1:pregen',
+  /** Süren kodlu / düello oyunu (Faz 9.4). */
+  code: 'sudoku:v1:code',
+  /** Bu haftanın süren turnuva denemesi (Faz 9.6). */
+  weekly: 'sudoku:v1:weekly',
 } as const;
 
 const DAILY_PREFIX = 'sudoku:v1:daily:';

@@ -33,7 +33,19 @@ describe('settingsStore', () => {
       themeId: 'lavanta',
       appearance: 'sistem',
       symmetricPuzzles: true,
+      nickname: '',
+      nicknameAsked: false,
     });
+  });
+
+  it('takma ad (Faz 9.5): temizlenir, en fazla 16 karakter; kaydedince "soruldu" işaretlenir', () => {
+    expect(parseSettings({ nickname: '  Çağrı  ' }).nickname).toBe('Çağrı');
+    expect(parseSettings({ nickname: 'x'.repeat(30) }).nickname).toHaveLength(16);
+    expect(parseSettings({ nickname: 7 }).nickname).toBe('');
+    useSettingsStore.getState().setNickname('  Ali ');
+    expect(useSettingsStore.getState()).toMatchObject({ nickname: 'Ali', nicknameAsked: true });
+    useSettingsStore.getState().setNickname('');
+    expect(useSettingsStore.getState()).toMatchObject({ nickname: '', nicknameAsked: true });
   });
 
   it('kayıt yoksa varsayılanlarla yüklenir', async () => {

@@ -4,6 +4,7 @@ import {
   generateSteps,
   grade,
   isConsistent,
+  matchesSeeded,
   mulberry32,
   type Difficulty,
   type Puzzle,
@@ -18,7 +19,19 @@ import { KEYS, loadJSON, saveJSON } from '../storage/persist';
 
 interface Entry {
   symmetric: boolean;
+  /**
+   * Üretimin tohumu (Faz 9.3). Simetrik girdiler `exact` üretildiği için tohumlu yolla
+   * (seededPuzzle) aynıdır: bu tohumdan bulmaca kodu çıkar.
+   */
+  seed: number;
   puzzle: Puzzle;
+}
+
+/** Alınan bulmaca ve (kodu varsa) tohumu. */
+export interface Taken {
+  puzzle: Puzzle;
+  /** Bulmaca tohumlu yolla aynıysa tohum; değilse (simetri kapalı, en yakın sonuç) null. */
+  seed: number | null;
 }
 
 type Cache = Partial<Record<Difficulty, Entry>>;
@@ -45,9 +58,12 @@ const isBoard = (v: unknown, min: number): v is number[] =>
 /** Kayıtlı bir girdiyi doğrular; bozuksa null (uygulama çökmesin). */
 function parseEntry(raw: unknown, difficulty: Difficulty): Entry | null {
   if (!raw || typeof raw !== 'object') return null;
-  const e = raw as { symmetric?: unknown; puzzle?: Partial<Puzzle> };
+  const e = raw as { symmetric?: unknown; seed?: unknown; puzzle?: Partial<Puzzle> };
   const p = e.puzzle;
   if (typeof e.symmetric !== 'boolean' || !p || p.difficulty !== difficulty) return null;
+  // Faz 9 öncesi girdilerde tohum yok; kodları olmayacağı için atılır, yenisi üretilir.
+  if (typeof e.seed !== 'number' || !Number.isInteger(e.seed) || e.seed < 0 || e.seed > 0xffffffff)
+    return null;
   if (!isBoard(p.puzzle, 0) || !isBoard(p.solution, 1) || !isConsistent(p.solution)) return null;
   if (p.puzzle.some((v, i) => v !== 0 && v !== p.solution![i])) return null;
   // Önceki sürümler zor için "en yakın sonuç" kaydetmiş olabilir; yalnızca gerçekten
@@ -55,6 +71,7 @@ function parseEntry(raw: unknown, difficulty: Difficulty): Entry | null {
   if (grade(p.puzzle).difficulty !== difficulty) return null;
   return {
     symmetric: e.symmetric,
+    seed: e.seed,
     puzzle: {
       puzzle: p.puzzle,
       solution: p.solution,
@@ -81,19 +98,31 @@ export async function loadPregen(): Promise<void> {
  * üretir. Ardından boşalan yer için arka plan üretimi planlanır. Oyuncu beklerken yapılan bu
  * anlık üretim, sınırlı denemeden sonra en yakın sonucu kabul edebilir (nadiren zor yerine
  * orta); önbellekteki bulmacalar ise her zaman istenen zorluktadır.
+ *
+ * Tohum yalnızca bulmaca tohumlu yolla (simetrik, exact) aynıysa döner; aksi halde oyunun
+ * kodu olmaz (Faz 9.3).
  */
-export function takePuzzle(difficulty: Difficulty, symmetric: boolean): Puzzle {
+export function takePuzzle(difficulty: Difficulty, symmetric: boolean): Taken {
   const hit = cache[difficulty];
-  let puzzle: Puzzle;
+  let taken: Taken;
   if (hit && hit.symmetric === symmetric) {
-    puzzle = hit.puzzle;
+    taken = { puzzle: hit.puzzle, seed: symmetric ? hit.seed : null };
     delete cache[difficulty];
     void saveJSON(KEYS.pregen, cache);
   } else {
-    puzzle = generate(difficulty, mulberry32(newSeed()), { symmetric });
+    taken = generateNow(difficulty, newSeed(), symmetric);
   }
   schedulePregen(symmetric);
-  return puzzle;
+  return taken;
+}
+
+/**
+ * Bulmacayı hemen (sınırlı denemeyle) üretir. Simetrikse ve istenen zorluk bulunduysa sonuç
+ * tohumlu yolla aynıdır, tohum döner.
+ */
+export function generateNow(difficulty: Difficulty, seed: number, symmetric: boolean): Taken {
+  const puzzle = generate(difficulty, mulberry32(seed), { symmetric });
+  return { puzzle, seed: symmetric && matchesSeeded(puzzle, difficulty) ? seed : null };
 }
 
 /** Önbellekte bu zorluk için hazır bulmaca var mı (testler ve hata ayıklama için). */
@@ -111,7 +140,9 @@ export function fillPregen(symmetric: boolean): Promise<void> {
       for (const d of PREGEN_DIFFICULTIES) {
         if (hasPregen(d, symmetric)) continue;
         // Arka planda en yakın sonuca düşülmez: gerçekten istenen zorluk çıkana kadar denenir.
-        const it = generateSteps(d, mulberry32(newSeed()), { ...PREGEN_OPTIONS, symmetric });
+        // Simetrikken bu, tohumlu yolla (seededSteps) birebir aynıdır; tohum saklanır.
+        const seed = newSeed();
+        const it = generateSteps(d, mulberry32(seed), { ...PREGEN_OPTIONS, symmetric });
         let result: Puzzle | null = null;
         while (!result) {
           const sliceStart = Date.now();
@@ -121,7 +152,7 @@ export function fillPregen(symmetric: boolean): Promise<void> {
           }
           if (!result) await nextTick(SLICE_GAP_MS);
         }
-        cache[d] = { symmetric, puzzle: result };
+        cache[d] = { symmetric, seed, puzzle: result };
         await saveJSON(KEYS.pregen, cache);
         await nextTick(SLICE_GAP_MS);
       }

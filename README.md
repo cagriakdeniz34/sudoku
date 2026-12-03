@@ -45,6 +45,13 @@ değil, **çözmek için gereken mantık tekniklerine** göre belirlenir.
   eşlemesi, X-Wing, Swordfish, XY-Wing.
 - **Günlük bulmaca:** Her gün herkes için aynı bulmaca. Zorluk haftanın gününe göre değişir; günlük
   seri tutulur.
+- **Bulmaca kodu:** Her bulmacanın 9 karakterlik bir kodu var (ör. `K7M-2QX-4AB`). Kodu yazan ya
+  da bağlantıyı açan herkes, her cihazda aynı bulmacayı oynar. Yanlış yazılan kod yakalanır.
+- **Düello:** Kodlu bir bulmacayı çözünce sonucunu bağlantıyla paylaş; arkadaşın oynarken rakip
+  süresini görür, bitince karşılaştırma kartı çıkar, rövanş istenebilir. Sunucu yok; bu bir
+  arkadaş oyunu, hile denetimi bilerek yok.
+- **Haftalık turnuva:** Her hafta herkes için aynı Zor bulmaca; istediğin kadar dene, en iyi
+  sonucun saklanır ve paylaşılabilir. İstatistiklerde düello ve turnuva geçmişi.
 - **Not modu**, otomatik notlar, geri alma (300 hamle), silgi.
 - **Hata sınırı** (3, 5 veya yok) ve hataları gösterme seçeneği.
 - **İstatistikler:** Zorluk başına oynanan/kazanılan oyun, en iyi ve ortalama süre, seriler.
@@ -52,7 +59,7 @@ değil, **çözmek için gereken mantık tekniklerine** göre belirlenir.
   kontrast testinden geçer.
 - **Animasyonlar** ve titreşim; sistemde "hareketi azalt" açıksa animasyonlar kapanır.
 - **Erişilebilirlik:** Her hücre ve düğme ekran okuyucuya etiketli, hamle sonuçları sesli duyurulur.
-- **Otomatik kayıt:** Yarım kalan oyun ve günlük bulmaca ayrı ayrı saklanır.
+- **Otomatik kayıt:** Yarım kalan normal, günlük, kodlu ve haftalık oyun ayrı ayrı saklanır.
 - İnternet gerekmez, veri toplanmaz; her şey cihazda kalır.
 
 ### Teknoloji yığını
@@ -180,13 +187,20 @@ Turkish.
   pairs, box–line reduction, X-Wing, Swordfish, XY-Wing.
 - **Daily puzzle:** The same puzzle for everyone each day; difficulty follows the weekday, with a
   daily streak.
+- **Puzzle codes:** Every puzzle has a 9-character code (e.g. `K7M-2QX-4AB`) that opens the same
+  puzzle on any device; mistyped codes are detected.
+- **Duels:** Share your result as a link; your friend sees your time while playing and gets a
+  comparison card at the end, with a rematch option. No server, and deliberately no anti-cheat:
+  it is a game between friends.
+- **Weekly tournament:** The same Hard puzzle for everyone each week; unlimited attempts, best
+  result kept and shareable. Duel and tournament history in the statistics.
 - **Notes mode**, auto-notes, undo (300 moves), eraser.
 - **Mistake limit** (3, 5 or none) and an option to show mistakes.
 - **Statistics:** games played/won, best and average times, streaks per difficulty.
 - **Four themes** with light/dark modes; every color pair is covered by a contrast test.
 - **Animations** and haptics; animations turn off when the system "reduce motion" setting is on.
 - **Accessibility:** labelled cells and buttons, move results announced to screen readers.
-- **Autosave:** an unfinished game and the daily puzzle are saved separately.
+- **Autosave:** unfinished normal, daily, code and weekly games are saved separately.
 - Works offline, collects no data; everything stays on the device.
 
 ### Tech stack

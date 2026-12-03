@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '../src/components/ScreenHeader';
@@ -8,6 +8,7 @@ import { ThemePicker } from '../src/components/ThemePicker';
 import { useSettingsStore, type MistakeLimit, type Settings } from '../src/store/settingsStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
+import { MAX_NAME } from '../src/utils/duel';
 import { HAPTICS_SUPPORTED } from '../src/utils/platform';
 
 type BoolKey = {
@@ -138,6 +139,34 @@ function MistakeLimitRow() {
   );
 }
 
+/** Faz 9.5 — düello ve turnuva paylaşımlarındaki takma ad (çıkınca kaydedilir). */
+function NicknameRow() {
+  const colors = useColors();
+  const { radius } = useThemeStyle();
+  const stored = useSettingsStore((s) => s.nickname);
+  const setNickname = useSettingsStore((s) => s.setNickname);
+  const [value, setValue] = useState(stored);
+  return (
+    <Row label="Takma ad" hint="Düello ve turnuva paylaşımlarında görünür" last>
+      <TextInput
+        value={value}
+        onChangeText={setValue}
+        onEndEditing={() => setNickname(value)}
+        onBlur={() => setNickname(value)}
+        maxLength={MAX_NAME}
+        autoCorrect={false}
+        placeholder="Adsız"
+        placeholderTextColor={colors.note}
+        accessibilityLabel="Takma ad"
+        style={[
+          styles.nameInput,
+          { color: colors.ink, backgroundColor: colors.peer, borderRadius: radius / 1.5 },
+        ]}
+      />
+    </Row>
+  );
+}
+
 /** Bölüm 8.5 ve 11 — gruplu ayarlar listesi. */
 export default function SettingsScreen() {
   const colors = useColors();
@@ -201,6 +230,10 @@ export default function SettingsScreen() {
           <Toggle k="sound" label="Ses" hint="Yakında" disabled last />
         </Group>
 
+        <Group title="Düello">
+          <NicknameRow />
+        </Group>
+
         <View style={styles.group}>
           <View
             style={[
@@ -220,6 +253,13 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  nameInput: {
+    fontFamily: fonts.bold,
+    fontSize: 16,
+    minWidth: 130,
+    minHeight: 40,
+    paddingHorizontal: 12,
+  },
   screen: { flex: 1 },
   content: { gap: 20, paddingTop: 8 },
   group: { gap: 8 },

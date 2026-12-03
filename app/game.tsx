@@ -4,6 +4,8 @@ import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Board, boardFootprint } from '../src/components/Board';
+import { CodeSheet } from '../src/components/CodeSheet';
+import { DuelBar } from '../src/components/DuelBar';
 import { GameHeader, HEADER_HEIGHT } from '../src/components/GameHeader';
 import { HINT_PANEL_MIN, HintPanel } from '../src/components/HintPanel';
 import { NumberPad, PAD_HEIGHT } from '../src/components/NumberPad';
@@ -38,6 +40,8 @@ export default function GameScreen() {
   const hideCompletedDigits = useSettingsStore((s) => s.hideCompletedDigits);
   const showAutoNotes = useSettingsStore((s) => s.autoNotes);
   const hintOpen = useGameStore((s) => s.hintInfo !== null);
+  const hasDuel = useGameStore((s) => !!s.game?.duel);
+  const [codeOpen, setCodeOpen] = useState(false);
   // Başlığın altındaki alanın ölçülen yüksekliği (ilk karede tahmin kullanılır).
   const [measuredBody, setMeasuredBody] = useState(0);
 
@@ -111,7 +115,9 @@ export default function GameScreen() {
           showMistakes={showMistakes}
           showTimer={showTimer}
           onBack={goMenu}
+          onCodePress={() => setCodeOpen(true)}
         />
+        {hasDuel ? <DuelBar colors={colors} /> : null}
       </View>
       <View
         style={[styles.body, { paddingTop: topSpace, gap: GAP }]}
@@ -164,6 +170,7 @@ export default function GameScreen() {
         </View>
       </View>
 
+      <CodeSheet visible={codeOpen} onClose={() => setCodeOpen(false)} />
       <ResultSheet
         mistakeLimit={mistakeLimit}
         onNewGame={() => difficulty && useGameStore.getState().newGame(difficulty)}

@@ -1,20 +1,23 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '../src/components/BottomSheet';
+import { CodeEntrySheet } from '../src/components/CodeEntrySheet';
 import { SheetButton } from '../src/components/SheetButton';
 import type { Difficulty } from '../src/engine';
 import { scheduleDaily } from '../src/store/dailyCache';
-import { savedDaily, savedNormal, useGameStore } from '../src/store/gameStore';
+import { savedDaily, savedNormal, savedWeekly, useGameStore } from '../src/store/gameStore';
 import { schedulePregen } from '../src/store/pregen';
-import { dailyStreakNow, useStatsStore } from '../src/store/statsStore';
+import { scheduleSeeded } from '../src/store/seededCache';
+import { dailyStreakNow, useStatsStore, weeklyFor } from '../src/store/statsStore';
 import { useSettingsStore } from '../src/store/settingsStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts, givenFont, userFont } from '../src/theme/typography';
-import { dailyDifficulty, localDateKey } from '../src/utils/daily';
+import { dailyDifficulty, localDateKey, parseDateKey } from '../src/utils/daily';
 import { DIFFICULTY_LABELS, formatTime } from '../src/utils/format';
+import { WEEKLY_DIFFICULTY, isoWeekKey, weekDeadlineText, weeklySeed } from '../src/utils/weekly';
 
 const DIFFICULTIES: Difficulty[] = ['kolay', 'orta', 'zor', 'uzman'];
 
@@ -173,10 +176,51 @@ export default function HomeScreen() {
       ? `✓ Bugün çözüldü · Seri ${streak}`
       : `${DIFFICULTY_LABELS[dailyDifficulty(today)]}${streak ? ` · Seri ${streak}` : ''}`;
 
+  // Faz 9.6: haftalık turnuva kartı.
+  const todayDate = parseDateKey(today) ?? new Date();
+  const week = isoWeekKey(todayDate);
+  const weeklyGame = useGameStore((s) => savedWeekly(s, week));
+  const weeklyRecord = useStatsStore((s) => weeklyFor(s.stats, week));
+  const weeklySub = weeklyGame
+    ? `Devam et · ${formatTime(weeklyGame.elapsedMs)}`
+    : weeklyRecord?.best
+      ? `En iyin ${formatTime(weeklyRecord.best.timeMs)} · ${weekDeadlineText(todayDate)}`
+      : `${week} · ${weekDeadlineText(todayDate)}`;
+
+  const [codeOpen, setCodeOpen] = useState(false);
+
   // Bölüm 5.7: menü açılınca her zorluk için bir bulmaca arka planda hazırlanır.
   useEffect(() => schedulePregen(symmetric), [symmetric]);
   // Bölüm 13: bugünün bulmacası da arka planda hazırlanır (uzman gününde beklenmesin).
   useEffect(() => scheduleDaily(today), [today]);
+  // Faz 9.6: haftanın bulmacası da (zor) arka planda hazırlanır.
+  useEffect(() => scheduleSeeded(WEEKLY_DIFFICULTY, weeklySeed(week)), [week]);
+
+  // Faz 9.4: web bağlantısı (?p=KOD&t=…) bağlantı ekranına yönlendirilir.
+  const {
+    p: linkCode,
+    t,
+    m,
+    h,
+    n,
+  } = useLocalSearchParams<{
+    p?: string;
+    t?: string;
+    m?: string;
+    h?: string;
+    n?: string;
+  }>();
+  useEffect(() => {
+    if (!linkCode) return;
+    const params: Record<string, string> = { code: linkCode };
+    for (const [k, v] of Object.entries({ t, m, h, n })) if (v) params[k] = v;
+    router.replace({ pathname: '/p/[code]', params: params as { code: string } });
+  }, [linkCode, t, m, h, n]);
+
+  const openWeekly = () => {
+    useGameStore.getState().startWeekly(week);
+    router.push('/game');
+  };
 
   const openDaily = () => {
     useGameStore.getState().startDaily(today);
@@ -228,12 +272,23 @@ export default function HomeScreen() {
         ) : null}
         <MenuButton label="Yeni oyun" onPress={() => setPickerOpen(true)} />
         <MenuButton label="Günlük bulmaca" sublabel={dailySub} onPress={openDaily} />
+        <MenuButton label="Haftalık turnuva 🏆" sublabel={weeklySub} onPress={openWeekly} />
       </View>
 
       <View style={styles.footer}>
         <IconButton icon="📊" label="İstatistikler" onPress={() => router.push('/stats')} />
+        <IconButton icon="🔑" label="Kodla oyna" onPress={() => setCodeOpen(true)} />
         <IconButton icon="⚙️" label="Ayarlar" onPress={() => router.push('/settings')} />
       </View>
+
+      <CodeEntrySheet
+        visible={codeOpen}
+        onClose={() => setCodeOpen(false)}
+        onOpened={() => {
+          setCodeOpen(false);
+          router.push('/game');
+        }}
+      />
 
       <BottomSheet visible={pickerOpen} onRequestClose={() => setPickerOpen(false)}>
         <Text accessibilityRole="header" style={[styles.sheetTitle, { color: colors.ink }]}>
@@ -252,7 +307,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
-  hero: { alignItems: 'center', gap: 16, marginTop: 24 },
+  hero: { alignItems: 'center', gap: 12, marginTop: 8 },
   title: { fontFamily: fonts.black, fontSize: 56 },
   art: { width: 96, height: 96, flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' },
   artCell: { width: '33.333%', height: '33.333%', alignItems: 'center', justifyContent: 'center' },
@@ -262,7 +317,7 @@ const styles = StyleSheet.create({
   button: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 14 },
   buttonText: { fontFamily: fonts.black, fontSize: 20 },
   buttonSub: { fontFamily: fonts.bold, fontSize: 13, marginTop: 2 },
-  footer: { flexDirection: 'row', gap: 24 },
+  footer: { flexDirection: 'row', gap: 12 },
   iconButton: {
     minWidth: 96,
     minHeight: 64,

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { KEYS, loadJSON, saveJSON } from '../storage/persist';
+import { sanitizeName } from '../utils/duel';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_THEME,
@@ -29,6 +30,10 @@ export interface Settings {
   themeId: ThemeId;
   appearance: Appearance;
   symmetricPuzzles: boolean;
+  /** Düello ve turnuva paylaşımlarındaki takma ad (Faz 9.5; boş = adsız). */
+  nickname: string;
+  /** Takma ad bir kez soruldu mu (ilk düello davetinde). */
+  nicknameAsked: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -45,6 +50,8 @@ export const DEFAULT_SETTINGS: Settings = {
   themeId: DEFAULT_THEME,
   appearance: DEFAULT_APPEARANCE,
   symmetricPuzzles: true,
+  nickname: '',
+  nicknameAsked: false,
 };
 
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
@@ -60,6 +67,7 @@ const BOOLEAN_KEYS = [
   'haptics',
   'sound',
   'symmetricPuzzles',
+  'nicknameAsked',
 ] as const satisfies readonly (keyof Settings)[];
 
 const isMistakeLimit = (v: unknown): v is MistakeLimit => v === 3 || v === 5 || v === 'yok';
@@ -72,6 +80,7 @@ export function parseSettings(raw: unknown): Settings {
     mistakeLimit: isMistakeLimit(o.mistakeLimit) ? o.mistakeLimit : DEFAULT_SETTINGS.mistakeLimit,
     themeId: isThemeId(o.themeId) ? o.themeId : DEFAULT_SETTINGS.themeId,
     appearance: isAppearance(o.appearance) ? o.appearance : DEFAULT_SETTINGS.appearance,
+    nickname: sanitizeName(o.nickname) ?? '',
   };
   for (const k of BOOLEAN_KEYS) {
     const v = o[k];
@@ -100,6 +109,8 @@ interface SettingsStore extends Settings {
   set<K extends keyof Settings>(key: K, value: Settings[K]): void;
   setTheme(id: ThemeId): void;
   setAppearance(a: Appearance): void;
+  /** Takma adı temizleyip kaydeder ve "soruldu" işaretler. */
+  setNickname(name: string): void;
 }
 
 export const useSettingsStore = create<SettingsStore>()((set, get) => {
@@ -125,6 +136,11 @@ export const useSettingsStore = create<SettingsStore>()((set, get) => {
 
     setAppearance(appearance) {
       get().set('appearance', appearance);
+    },
+
+    setNickname(name) {
+      set({ nickname: sanitizeName(name) ?? '', nicknameAsked: true });
+      persist();
     },
   };
 });

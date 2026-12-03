@@ -29,7 +29,7 @@ function solveCurrent() {
 const reset = () =>
   useGameStore.setState({
     game: null,
-    parked: null,
+    parked: [],
     runningSince: null,
     paused: false,
     history: [],
@@ -68,7 +68,7 @@ describe('günlük oyun akışı', () => {
 
     store().startDaily(TODAY);
     expect(game().mode).toBe('daily');
-    expect(store().parked).toBe(progressed);
+    expect(store().parked).toEqual([progressed]);
     expect(savedNormal(store())).toBe(progressed);
 
     const i = game().puzzle.indexOf(0);
@@ -78,13 +78,13 @@ describe('günlük oyun akışı', () => {
 
     store().resumeNormal();
     expect(game()).toBe(progressed);
-    expect(store().parked).toBe(daily);
+    expect(store().parked).toEqual([daily]);
     expect(savedDaily(store(), TODAY)).toBe(daily);
 
     // Günlük bulmacaya geri dönülünce kaldığı yerden devam eder.
     store().startDaily(TODAY);
     expect(game()).toBe(daily);
-    expect(store().parked).toBe(progressed);
+    expect(store().parked).toEqual([progressed]);
   });
 
   it('yeni normal oyun eski normal oyunun yerini alır ama süren günlük oyun korunur', () => {
@@ -92,16 +92,16 @@ describe('günlük oyun akışı', () => {
     const daily = game();
     store().newGame('orta', 9);
     expect(game().mode).toBe('normal');
-    expect(store().parked).toBe(daily);
+    expect(store().parked).toEqual([daily]);
     store().newGame('kolay', 10);
-    expect(store().parked).toBe(daily);
+    expect(store().parked).toEqual([daily]);
   });
 
   it('başka günün yarım günlük oyunu yeni güne geçince bırakılır', () => {
     store().startDaily('2026-12-02');
     store().startDaily(TODAY);
     expect(game().dailyDate).toBe(TODAY);
-    expect(store().parked).toBeNull();
+    expect(store().parked).toEqual([]);
   });
 
   it('kazanılan günlük oyun günlük seriye işlenir, zorluk istatistiklerine girmez', () => {
@@ -147,7 +147,7 @@ describe('günlük oyun kaydı (ayrı anahtar)', () => {
     reset();
     await store().loadSaved();
     expect(game().id).toBe(normalId); // açılışta normal oyun önde
-    expect(store().parked?.id).toBe(dailyId);
+    expect(store().parked.map((g) => g.id)).toEqual([dailyId]);
   });
 
   it('biten günlük oyunun kaydı silinir; normal oyun kaydı kalır', async () => {
@@ -169,7 +169,7 @@ describe('günlük oyun kaydı (ayrı anahtar)', () => {
     reset();
     await store().loadSaved();
     expect(game().id).toBe(id);
-    expect(store().parked).toBeNull();
+    expect(store().parked).toEqual([]);
     await Promise.resolve();
     expect(await AsyncStorage.getItem(dailyKey('2026-11-20'))).toBeNull();
   });

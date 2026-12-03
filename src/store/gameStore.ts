@@ -2,11 +2,14 @@ import { create } from 'zustand';
 
 import {
   C,
+  GENERATOR_VERSION,
   PEERS,
   R,
-  generate,
-  mulberry32,
+  decodeCode,
+  encodeCode,
+  isSupportedVersion,
   nextPlacement,
+  type CodeData,
   type Difficulty,
   type Rng,
 } from '../engine';
@@ -19,19 +22,40 @@ import {
   removeKey,
   saveJSON,
 } from '../storage/persist';
-import { localDateKey, parseDateKey } from '../utils/daily';
+import { dailySeed, localDateKey, parseDateKey } from '../utils/daily';
+import { sanitizeName, type DuelOpponent } from '../utils/duel';
 import { describeHint, type HintInfo } from '../utils/hintText';
+import { WEEKLY_DIFFICULTY, isWeekKey, isoWeekKey, weeklySeed } from '../utils/weekly';
 import { takeDaily } from './dailyCache';
-import { takePuzzle } from './pregen';
+import { generateNow, takePuzzle } from './pregen';
+import { takeSeeded } from './seededCache';
 import { DEFAULT_SETTINGS, effectiveMistakeLimit, useSettingsStore } from './settingsStore';
 import { useStatsStore } from './statsStore';
 
 export type CellIndex = number; // 0..80
 
+/**
+ * Oyun türü; her türün en fazla bir süren oyunu olur ve ayrı anahtarla kaydedilir:
+ * normal, günlük (Bölüm 13), kodlu/düello (Faz 9.4–9.5), haftalık turnuva (Faz 9.6).
+ */
+export type GameMode = 'normal' | 'daily' | 'code' | 'weekly';
+export const GAME_MODES: GameMode[] = ['normal', 'daily', 'code', 'weekly'];
+
 export interface GameState {
   id: string;
-  mode: 'normal' | 'daily';
+  mode: GameMode;
   dailyDate?: string;
+  /** Haftalık turnuvanın haftası ("2026-W49"). */
+  weekKey?: string;
+  /**
+   * Faz 9.3: bulmaca tohumlu yolla (seededPuzzle) üretilebiliyorsa tohum ve bulmaca kodu.
+   * Simetri kapalıyken üretilen, anlık üretimde en yakın sonuca düşen veya Faz 9 öncesi
+   * oyunlarda yoktur.
+   */
+  seed?: number;
+  code?: string;
+  /** Düello bağlantısıyla açılan oyunda rakibin sonucu (Faz 9.5). */
+  duel?: DuelOpponent;
   difficulty: Difficulty;
   puzzle: number[]; // verilenler (0 = boş)
   solution: number[];
@@ -84,6 +108,35 @@ function makeId(): string {
 const isBoard = (v: unknown, max: number): v is number[] =>
   Array.isArray(v) && v.length === 81 && v.every((x) => Number.isInteger(x) && x >= 0 && x <= max);
 
+/** Tohumdan kod alanları (tohum yoksa boş: oyunun kodu olmaz). */
+export function codeFields(
+  difficulty: Difficulty,
+  seed: number | null,
+): Pick<GameState, 'seed' | 'code'> {
+  if (seed === null) return {};
+  return { seed, code: encodeCode({ version: GENERATOR_VERSION, difficulty, seed }) };
+}
+
+function parseOpponent(raw: unknown): DuelOpponent | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const o = raw as Record<string, unknown>;
+  const n = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (!n(o.timeMs) || !n(o.mistakes) || !n(o.hints)) return undefined;
+  return {
+    name: sanitizeName(o.name),
+    timeMs: o.timeMs as number,
+    mistakes: o.mistakes as number,
+    hints: o.hints as number,
+  };
+}
+
+/** Kod, tohum ve zorlukla tutarlı mı (değilse alanlar atılır; oyun kodsuz devam eder). */
+function validCode(g: Partial<GameState>): boolean {
+  if (typeof g.code !== 'string' || typeof g.seed !== 'number') return false;
+  const r = decodeCode(g.code, GENERATOR_VERSION);
+  return r.ok && r.data.seed === g.seed && r.data.difficulty === g.difficulty;
+}
+
 /** Kayıtlı oyunu doğrular; bozuksa null (Bölüm 10: uygulama çökmesin). */
 export function parseGame(raw: unknown): GameState | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -91,7 +144,7 @@ export function parseGame(raw: unknown): GameState | null {
   const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (
     typeof g.id !== 'string' ||
-    (g.mode !== 'normal' && g.mode !== 'daily') ||
+    !GAME_MODES.includes(g.mode as GameMode) ||
     !g.difficulty ||
     !(g.difficulty in HINTS) ||
     !isBoard(g.puzzle, 9) ||
@@ -111,7 +164,16 @@ export function parseGame(raw: unknown): GameState | null {
   if (g.mode === 'daily' && (typeof g.dailyDate !== 'string' || !parseDateKey(g.dailyDate))) {
     return null;
   }
-  return { ...(g as GameState), assisted: !!g.assisted };
+  if (g.mode === 'weekly' && !isWeekKey(g.weekKey)) return null;
+  const hasCode = validCode(g);
+  // Kodlu oyunun kodu şart; diğerlerinde kod yoksa/tutarsızsa oyun kodsuz devam eder.
+  if (g.mode === 'code' && !hasCode) return null;
+  const { seed: _seed, code: _code, duel: _duel, ...rest } = g as GameState;
+  const out: GameState = { ...rest, assisted: !!g.assisted };
+  if (hasCode) Object.assign(out, { seed: g.seed, code: g.code });
+  const duel = g.mode === 'code' ? parseOpponent(g.duel) : undefined;
+  if (duel) out.duel = duel;
+  return out;
 }
 
 /** Görüntülenecek süre: kaydedilmiş süre + şu an işleyen dilim. */
@@ -127,10 +189,11 @@ interface GameStore {
   /** Oynanan (ekrandaki) oyun. */
   game: GameState | null;
   /**
-   * Kenara alınmış diğer süren oyun: günlük bulmaca açılınca normal oyun (veya tersi) burada
-   * bekler, ikisi de ayrı anahtarlarla kaydedilir (Bölüm 13). En fazla bir tane.
+   * Kenara alınmış diğer süren oyunlar: her türden (normal, günlük, kodlu, haftalık) en fazla
+   * bir tane; hepsi ayrı anahtarlarla kaydedilir (Bölüm 13, Faz 9.4). Ekrandaki oyunun türü
+   * burada bulunmaz.
    */
-  parked: GameState | null;
+  parked: GameState[];
   selected: CellIndex | null;
   noteMode: boolean;
   paused: boolean;
@@ -148,6 +211,16 @@ interface GameStore {
   startDaily(dateKey: string): void;
   /** Kenara alınmış normal oyuna döner ("Devam et"). */
   resumeNormal(): void;
+  /**
+   * Kodlu oyun açar (Faz 9.4). Aynı kodla (ve aynı rakiple) süren kodlu oyun varsa ona devam
+   * eder; yoksa yenisini başlatır. Süren normal/günlük/haftalık oyun kenarda kalır. Sürüm
+   * desteklenmiyorsa false döner. Bulmaca uzun sürebilir: önce prepareSeeded ile hazırlayın.
+   */
+  startCode(data: CodeData, duel?: DuelOpponent | null): boolean;
+  /** Kenara alınmış kodlu oyuna döner. */
+  resumeCode(): void;
+  /** O haftanın turnuva bulmacasını açar: süren deneme varsa ona devam eder (Faz 9.6). */
+  startWeekly(weekKey: string): void;
   restartSame(): void;
   select(i: CellIndex | null): void;
   moveSelection(dir: Direction): void;
@@ -189,24 +262,55 @@ function clearPeerNotes(notes: number[], i: CellIndex, d: number): void {
   for (const p of PEERS[i]) notes[p] &= ~noteBit(d);
 }
 
-/** Süren normal oyun (ekrandaki veya kenara alınmış); ana menüdeki "Devam et" için. */
-export function savedNormal(s: { game: GameState | null; parked: GameState | null }) {
-  for (const g of [s.game, s.parked]) if (g?.mode === 'normal' && g.status === 'playing') return g;
+type Slots = { game: GameState | null; parked: GameState[] };
+
+/** Bir türün süren oyunu (ekrandaki veya kenara alınmış). */
+function savedOf(s: Slots, match: (g: GameState) => boolean): GameState | null {
+  for (const g of [s.game, ...s.parked]) if (g && g.status === 'playing' && match(g)) return g;
   return null;
 }
 
-/** O günün süren günlük oyunu (ekrandaki veya kenara alınmış). */
-export function savedDaily(
-  s: { game: GameState | null; parked: GameState | null },
-  dateKey: string,
-) {
-  for (const g of [s.game, s.parked]) {
-    if (g?.mode === 'daily' && g.dailyDate === dateKey && g.status === 'playing') return g;
-  }
-  return null;
+/** Süren normal oyun; ana menüdeki "Devam et" için. */
+export const savedNormal = (s: Slots) => savedOf(s, (g) => g.mode === 'normal');
+
+/** O günün süren günlük oyunu. */
+export const savedDaily = (s: Slots, dateKey: string) =>
+  savedOf(s, (g) => g.mode === 'daily' && g.dailyDate === dateKey);
+
+/** Süren kodlu (veya düello) oyun. */
+export const savedCode = (s: Slots) => savedOf(s, (g) => g.mode === 'code');
+
+/** O haftanın süren turnuva denemesi. */
+export const savedWeekly = (s: Slots, weekKey: string) =>
+  savedOf(s, (g) => g.mode === 'weekly' && g.weekKey === weekKey);
+
+/** Yeni oyunun ortak alanları. */
+function newState(
+  fields: Pick<GameState, 'mode' | 'difficulty' | 'puzzle' | 'solution'> & Partial<GameState>,
+): GameState {
+  return {
+    id: makeId(),
+    values: fields.puzzle.slice(),
+    notes: new Array(81).fill(0),
+    mistakes: 0,
+    hintsLeft: HINTS[fields.difficulty],
+    hintsUsed: 0,
+    elapsedMs: 0,
+    status: 'playing',
+    assisted: false,
+    startedAt: Date.now(),
+    ...fields,
+  };
 }
 
-const playing = (g: GameState | null) => (g && g.status === 'playing' ? g : null);
+const sameDuel = (a: DuelOpponent | undefined, b: DuelOpponent | null | undefined) =>
+  (!a && !b) ||
+  (!!a &&
+    !!b &&
+    a.name === b.name &&
+    a.timeMs === b.timeMs &&
+    a.mistakes === b.mistakes &&
+    a.hints === b.hints);
 
 const freshState = (game: GameState) => ({
   game,
@@ -247,11 +351,15 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     if (next.status !== 'playing') {
       const done = foldTime(next, get().runningSince, Date.now());
-      // Sonuç istatistiğe bildirilir (Bölüm 7, 12). Günlük bulmaca yalnızca günlük seriye
-      // işlenir (Bölüm 13), zorluk istatistiklerine girmez.
+      // Sonuç istatistiğe bildirilir (Bölüm 7, 12). Yalnızca normal oyunlar zorluk
+      // istatistiklerine girer; günlük seriye (Bölüm 13), düello geçmişine ve haftalık
+      // sonuçlara (Faz 9.7) ayrı işlenir. Düellosuz kodlu oyun hiçbir yere işlenmez.
       let newRecord = false;
-      if (done.mode === 'normal') newRecord = useStatsStore.getState().record(done).newRecord;
-      else useStatsStore.getState().recordDaily(done);
+      const stats = useStatsStore.getState();
+      if (done.mode === 'normal') newRecord = stats.record(done).newRecord;
+      else if (done.mode === 'daily') stats.recordDaily(done);
+      else if (done.mode === 'weekly') stats.recordWeekly(done);
+      else if (done.duel) stats.recordDuel(done);
       set({ ...also, game: done, history, runningSince: null, hintInfo: null, newRecord });
     } else {
       set({ ...also, game: next, history, hintInfo: null });
@@ -279,9 +387,22 @@ export const useGameStore = create<GameStore>()((set, get) => {
     return game !== null && !paused && game.status === 'playing' ? game : null;
   };
 
+  /**
+   * Oyunu ekrana getirir. Ekrandaki ve kenardaki süren oyunlardan başka türde olanlar kenarda
+   * kalır; aynı türden olan (eski normal oyun, başka günün günlük oyunu...) bırakılır.
+   */
+  const activate = (next: GameState) => {
+    const { game, parked } = get();
+    const others = [game, ...parked].filter(
+      (g): g is GameState =>
+        !!g && g.status === 'playing' && g.id !== next.id && g.mode !== next.mode,
+    );
+    set({ ...freshState(next), parked: others });
+  };
+
   return {
     game: null,
-    parked: null,
+    parked: [],
     selected: null,
     noteMode: false,
     paused: false,
@@ -292,73 +413,99 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     newGame(difficulty, seed) {
       // Yarım bırakılan normal oyun yalnızca silinir; istatistiğe işlenmez (Bölüm 12). Süren
-      // günlük oyun kenarda kalır.
-      const { game, parked } = get();
-      const keepDaily = [game, parked].find((g) => g?.mode === 'daily' && playing(g)) ?? null;
+      // günlük, kodlu ve haftalık oyunlar kenarda kalır.
       const symmetric = useSettingsStore.getState().symmetricPuzzles;
-      const { puzzle, solution } =
+      const taken =
         seed === undefined
           ? takePuzzle(difficulty, symmetric)
-          : generate(difficulty, mulberry32(seed), { symmetric });
-      set({
-        ...freshState({
-          id: makeId(),
+          : generateNow(difficulty, seed >>> 0, symmetric);
+      const { puzzle, solution } = taken.puzzle;
+      activate(
+        newState({
           mode: 'normal',
           difficulty,
           puzzle,
           solution,
-          values: puzzle.slice(),
-          notes: new Array(81).fill(0),
-          mistakes: 0,
-          hintsLeft: HINTS[difficulty],
-          hintsUsed: 0,
-          elapsedMs: 0,
-          status: 'playing',
-          assisted: false,
-          startedAt: Date.now(),
+          ...codeFields(difficulty, taken.seed),
         }),
-        parked: keepDaily,
-      });
+      );
     },
 
     startDaily(dateKey) {
-      const { game, parked } = get();
-      if (game?.mode === 'daily' && game.dailyDate === dateKey && playing(game)) return;
-      const resumed = savedDaily({ game, parked }, dateKey);
-      let next: GameState;
-      if (resumed) {
-        next = resumed;
-      } else {
-        const { puzzle, solution, difficulty } = takeDaily(dateKey);
-        next = {
-          id: makeId(),
+      const s = get();
+      if (s.game?.mode === 'daily' && s.game.dailyDate === dateKey && s.game.status === 'playing')
+        return;
+      const resumed = savedDaily(s, dateKey);
+      if (resumed) return activate(resumed);
+      const { puzzle, solution, difficulty } = takeDaily(dateKey);
+      activate(
+        newState({
           mode: 'daily',
           dailyDate: dateKey,
           difficulty,
           puzzle,
           solution,
-          values: puzzle.slice(),
-          notes: new Array(81).fill(0),
-          mistakes: 0,
-          hintsLeft: HINTS[difficulty],
-          hintsUsed: 0,
-          elapsedMs: 0,
-          status: 'playing',
-          assisted: false,
-          startedAt: Date.now(),
-        };
-      }
-      // Ekrandaki süren normal oyun kenara alınır; başka günün yarım günlük oyunu bırakılır.
-      const keep = savedNormal({ game, parked });
-      set({ ...freshState(next), parked: keep });
+          ...codeFields(difficulty, dailySeed(dateKey)),
+        }),
+      );
     },
 
     resumeNormal() {
-      const { game, parked } = get();
-      if (game?.mode === 'normal') return;
-      const normal = savedNormal({ game, parked });
-      if (!normal) return;
-      set({ ...freshState(normal), parked: game?.mode === 'daily' ? playing(game) : null });
+      const s = get();
+      if (s.game?.mode === 'normal') return;
+      const normal = savedNormal(s);
+      if (normal) activate(normal);
+    },
+
+    startCode(data, duel = null) {
+      if (!isSupportedVersion(data.version)) return false;
+      const code = encodeCode(data);
+      const s = get();
+      const current = savedCode(s);
+      if (current && current.code === code && sameDuel(current.duel, duel)) {
+        if (s.game !== current) activate(current);
+        return true;
+      }
+      const { puzzle, solution } = takeSeeded(data.difficulty, data.seed);
+      activate(
+        newState({
+          mode: 'code',
+          difficulty: data.difficulty,
+          puzzle,
+          solution,
+          seed: data.seed,
+          code,
+          ...(duel ? { duel } : {}),
+        }),
+      );
+      return true;
+    },
+
+    resumeCode() {
+      const s = get();
+      const g = savedCode(s);
+      if (g && s.game !== g) activate(g);
+    },
+
+    startWeekly(weekKey) {
+      const s = get();
+      const resumed = savedWeekly(s, weekKey);
+      if (resumed) {
+        if (s.game !== resumed) activate(resumed);
+        return;
+      }
+      const seed = weeklySeed(weekKey);
+      const { puzzle, solution } = takeSeeded(WEEKLY_DIFFICULTY, seed);
+      activate(
+        newState({
+          mode: 'weekly',
+          weekKey,
+          difficulty: WEEKLY_DIFFICULTY,
+          puzzle,
+          solution,
+          ...codeFields(WEEKLY_DIFFICULTY, seed),
+        }),
+      );
     },
 
     restartSame() {
@@ -550,18 +697,27 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     async loadSaved() {
       const today = localDateKey();
+      const week = isoWeekKey();
       const normal = parseGame(await loadJSON(KEYS.game));
       const rawDaily = parseGame(await loadJSON(dailyKey(today)));
       const daily = rawDaily?.mode === 'daily' && rawDaily.dailyDate === today ? rawDaily : null;
-      // Önceki günlerin yarım günlük oyunları silinir (yalnızca bugünkü devam ettirilebilir).
+      const code = parseGame(await loadJSON(KEYS.code));
+      const rawWeekly = parseGame(await loadJSON(KEYS.weekly));
+      const weekly = rawWeekly?.mode === 'weekly' && rawWeekly.weekKey === week ? rawWeekly : null;
+      // Önceki günlerin yarım günlük oyunları ve geçen haftanın denemesi silinir.
       for (const k of await listKeys()) {
         if (isDailyKey(k) && k !== dailyKey(today)) void removeKey(k);
       }
+      if (rawWeekly && !weekly) void removeKey(KEYS.weekly);
       // Yükleme sürerken yeni oyun başlatıldıysa üzerine yazma.
       if (get().game) return;
-      const first = normal?.mode === 'normal' ? normal : null;
-      if (first) set({ ...freshState(first), parked: daily });
-      else if (daily) set({ ...freshState(daily), parked: null });
+      const games = [
+        normal?.mode === 'normal' ? normal : null,
+        daily,
+        code?.mode === 'code' ? code : null,
+        weekly,
+      ].filter((g): g is GameState => g !== null);
+      if (games.length) set({ ...freshState(games[0]), parked: games.slice(1) });
     },
   };
 });
@@ -571,22 +727,50 @@ export const useGameStore = create<GameStore>()((set, get) => {
 // Biten oyun kayıttan silinir; "Devam et" yalnızca süren oyun için görünür.
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-/** Son yazılan günlük anahtarı; günlük oyun bitince veya bırakılınca silinmesi için. */
-let writtenDaily: string | null = null;
+
+/** Yuva başına son yazılan anahtar ve oyun; değişmeyen oyun yeniden yazılmaz. */
+const written = new Map<GameMode, { key: string; game: GameState }>();
+/** Boş olduğu bilinen (kaydı silinmiş) yuvalar; her kayıtta yeniden silinmez. */
+const cleared = new Set<GameMode>();
+
+/** Türün kayıt anahtarı (günlük oyun tarihine göre). */
+function slotKey(g: GameState): string {
+  if (g.mode === 'daily') return dailyKey(g.dailyDate!);
+  if (g.mode === 'code') return KEYS.code;
+  if (g.mode === 'weekly') return KEYS.weekly;
+  return KEYS.game;
+}
+
+const FIXED_KEYS: Record<Exclude<GameMode, 'daily'>, string> = {
+  normal: KEYS.game,
+  code: KEYS.code,
+  weekly: KEYS.weekly,
+};
 
 /**
- * İki yuva yazılır: süren normal oyun KEYS.game'e, süren günlük oyun kendi tarih anahtarına
- * (Bölüm 13: normal oyunla çakışmaz). Biten veya bırakılan oyunun kaydı silinir.
+ * Her tür kendi yuvasına yazılır: normal → KEYS.game, günlük → tarih anahtarı (Bölüm 13),
+ * kodlu → KEYS.code, haftalık → KEYS.weekly (Faz 9). Biten veya bırakılan oyunun kaydı silinir.
  */
 async function writeSave(): Promise<void> {
   const s = useGameStore.getState();
-  const normal = savedNormal(s);
-  const daily = [s.game, s.parked].find((g) => g?.mode === 'daily' && g.status === 'playing');
-  const key = daily?.dailyDate ? dailyKey(daily.dailyDate) : null;
-  const jobs: Promise<void>[] = [normal ? saveJSON(KEYS.game, normal) : removeKey(KEYS.game)];
-  if (writtenDaily && writtenDaily !== key) jobs.push(removeKey(writtenDaily));
-  if (key) jobs.push(saveJSON(key, daily));
-  writtenDaily = key;
+  const jobs: Promise<void>[] = [];
+  for (const mode of GAME_MODES) {
+    const g = savedOf(s, (x) => x.mode === mode);
+    const prev = written.get(mode);
+    const key = g ? slotKey(g) : null;
+    if (prev && prev.key !== key) jobs.push(removeKey(prev.key));
+    else if (!prev && !g && mode !== 'daily' && !cleared.has(mode)) {
+      jobs.push(removeKey(FIXED_KEYS[mode]));
+    }
+    if (g && key) {
+      if (prev?.key !== key || prev.game !== g) jobs.push(saveJSON(key, g));
+      written.set(mode, { key, game: g });
+      cleared.delete(mode);
+    } else {
+      written.delete(mode);
+      cleared.add(mode);
+    }
+  }
   await Promise.all(jobs);
 }
 
