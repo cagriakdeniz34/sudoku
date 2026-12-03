@@ -153,7 +153,7 @@ Kazanılan (ve kaybedilen) oyunun sonuç sayfasında **"Analiz"** bölümü:
 
 ### 10.5 Uygulama notları
 
-- **Grafik paketsiz:** `react-native-svg` kurulumu bu oturumda yapılamadı (paket kurma izni verilmedi). Basamaklı çizgi grafik düz `View` parçalarıyla çiziliyor (`src/utils/progressChart.ts` geometriyi hesaplar, `src/components/ProgressChart.tsx` çizer). Görünüm aynı; istenirse sonra `react-native-svg`'ye geçilebilir.
+- **Grafik:** `react-native-svg` ile (kullanıcı kurdu). `src/utils/progressChart.ts` basamaklı yolu ve duraksama bölgesini hesaplar, `src/components/ProgressChart.tsx` çizer.
 - **Hamle kaydı** (`src/store/gameStore.ts`): `t` canlı oyun süresidir (duraklatma hariç). `geri` hamlesinde `cell` değeri değişen hücredir (yalnızca notlar değiştiyse `-1`), `digit`/`correct` geri alma sonrası hâli gösterir. 400 sınırında önce en eski not hamlesi atılır. "Bu bulmacayı tekrar dene" kaydı sıfırlar.
 - **Hücre tekniği** (`src/engine/analysis.ts`): `placedBy` hücreyi yerleştiren adımın tekniği, `cellTechnique` bir önceki yerleştirmeden bu yana gereken en zor teknik (önündeki X-Wing elemesi tek adayı açtıysa hücre X-Wing sayılır). Grader temel adımlarda önce tek adayı seçtiği için çiplerde "Tek aday" çoğunlukta görünür.
 - **İçgörüler** (`src/utils/insights.ts`): öncelik sırası temiz çözüm → takılma → hatalar → ipuçları → en zor adımı kendin bulma → kaybedilen oyunun zor kısmı; iki cümleye tamamlanmazsa genel akış cümlesi eklenir. Temel teknikte takılma "gözden kaçtı" diye anlatılır ("gerektiriyordu" yanıltıcı olurdu). Takılma cümlesi için duraksama en az 20 sn ve ortalama aralığın iki katı olmalı.

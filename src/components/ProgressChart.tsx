@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import type { Palette } from '../theme/colors';
 import { fonts } from '../theme/typography';
@@ -18,7 +19,7 @@ interface Props {
 
 /**
  * Zaman ekseninde doğru yerleşen hücre sayısı (Faz 10.3). Uzun düz bölgeler takılma
- * anlarıdır; en uzunu işaretlenir.
+ * anlarıdır; en uzunu işaretlenir. Çizim react-native-svg ile.
  */
 export function ProgressChart({ replay, stall, colors }: Props) {
   const [width, setWidth] = useState(0);
@@ -37,30 +38,28 @@ export function ProgressChart({ replay, stall, colors }: Props) {
         style={[styles.plot, { borderColor: colors.line }]}
         onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}
       >
-        {g?.stall ? (
-          <View
-            style={[
-              styles.abs,
-              {
-                left: g.stall.x,
-                width: g.stall.w,
-                top: 0,
-                bottom: 0,
-                backgroundColor: colors.same,
-                opacity: 0.55,
-              },
-            ]}
-          />
+        {g ? (
+          <Svg width={width} height={HEIGHT}>
+            {g.stall ? (
+              <Rect
+                x={g.stall.x}
+                y={0}
+                width={g.stall.w}
+                height={HEIGHT}
+                fill={colors.same}
+                opacity={0.55}
+              />
+            ) : null}
+            <Path
+              d={g.path}
+              stroke={colors.user}
+              strokeWidth={STROKE}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </Svg>
         ) : null}
-        {g?.segments.map((s, i) => (
-          <View
-            key={i}
-            style={[
-              styles.abs,
-              { left: s.x, top: s.y, width: s.w, height: s.h, backgroundColor: colors.user },
-            ]}
-          />
-        ))}
       </View>
       <View style={styles.axis}>
         <Text style={[styles.tick, { color: colors.note }]}>0:00</Text>
@@ -78,7 +77,6 @@ export function ProgressChart({ replay, stall, colors }: Props) {
 const styles = StyleSheet.create({
   wrap: { gap: 4 },
   plot: { height: HEIGHT, borderLeftWidth: 1, borderBottomWidth: 1, overflow: 'hidden' },
-  abs: { position: 'absolute' },
   axis: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   tick: { fontFamily: fonts.bold, fontSize: 12, fontVariant: ['tabular-nums'], flexShrink: 1 },
 });

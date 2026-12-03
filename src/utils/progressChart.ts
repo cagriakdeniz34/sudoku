@@ -1,21 +1,17 @@
 import type { ProgressPoint, Stall } from './gameReplay';
 
 /**
- * Faz 10.3 — ilerleme grafiğinin geometrisi (basamaklı çizgi). Paket gerektirmesin diye
- * çizgi düz parçalardan (yatay ve dikey dikdörtgenler) oluşur; bileşen bunları View olarak çizer.
+ * Faz 10.3 — ilerleme grafiğinin geometrisi: basamaklı çizgi için SVG yolu ve en uzun
+ * duraksamanın bölgesi. Bileşen (react-native-svg) yalnızca çizer.
  */
-export interface Segment {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 export interface ChartGeometry {
-  segments: Segment[];
+  /** SVG yol verisi ("M x y H x V y …"). */
+  path: string;
   /** En uzun duraksamanın bölgesi (yoksa null). */
   stall: { x: number; w: number } | null;
 }
+
+const r = (n: number) => Math.round(n * 10) / 10;
 
 export function chartGeometry(
   series: ProgressPoint[],
@@ -28,27 +24,18 @@ export function chartGeometry(
 ): ChartGeometry {
   const span = Math.max(1, total);
   const maxY = Math.max(1, empties);
-  const X = (t: number) => (Math.min(t, span) / span) * (width - stroke);
-  const Y = (c: number) => (1 - c / maxY) * (height - stroke);
-  const segments: Segment[] = [];
-  for (let i = 0; i < series.length; i++) {
-    const p = series[i];
-    const nextT = i + 1 < series.length ? series[i + 1].t : span;
-    const x0 = X(p.t);
-    const x1 = X(nextT);
-    const y = Y(p.count);
-    // Yatay: bu noktadan bir sonrakine kadar aynı seviye.
-    if (x1 > x0) segments.push({ x: x0, y, w: x1 - x0 + stroke, h: stroke });
-    // Dikey: bir sonraki noktanın seviyesine geçiş.
-    if (i + 1 < series.length) {
-      const y2 = Y(series[i + 1].count);
-      if (y2 !== y)
-        segments.push({ x: x1, y: Math.min(y, y2), w: stroke, h: Math.abs(y2 - y) + stroke });
-    }
+  // Çizgi kalınlığı kenarlarda kesilmesin diye yarım kalınlık içeriden başlar.
+  const h = stroke / 2;
+  const X = (t: number) => r(h + (Math.min(t, span) / span) * (width - stroke));
+  const Y = (c: number) => r(h + (1 - c / maxY) * (height - stroke));
+  let path = `M${X(series[0].t)} ${Y(series[0].count)}`;
+  for (let i = 1; i < series.length; i++) {
+    path += ` H${X(series[i].t)} V${Y(series[i].count)}`;
   }
+  path += ` H${X(span)}`;
   const box =
     stall && stall.to > stall.from
-      ? { x: X(stall.from), w: Math.max(stroke, X(stall.to) - X(stall.from)) }
+      ? { x: X(stall.from), w: Math.max(stroke, r(X(stall.to) - X(stall.from))) }
       : null;
-  return { segments, stall: box };
+  return { path, stall: box };
 }
