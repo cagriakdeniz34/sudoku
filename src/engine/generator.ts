@@ -12,7 +12,15 @@ export interface Puzzle {
 export interface GenerateOptions {
   symmetric: boolean;
   maxTries: number;
+  /**
+   * true: "en yakın sonuç" kabul edilmez; istenen zorluk tutana kadar denenir (sınırsız).
+   * Yalnızca dilimlere bölünmüş arka plan üretiminde (generateSteps) kullanılmalıdır.
+   */
+  exact: boolean;
 }
+
+/** Önceden üretim önbelleğinin kullandığı seçenekler: yalnızca gerçekten eşleşen bulmaca. */
+export const PREGEN_OPTIONS: Partial<GenerateOptions> = { exact: true };
 
 export const TARGET_CLUES: Record<Difficulty, number> = {
   kolay: 38,
@@ -85,13 +93,16 @@ const EASE_STEPS: Record<Difficulty, number> = {
  * seçilir (açgözlü): böylece seviye atlanmaz (ör. reddet → orta). En fazla EASE_STEPS adım
  * atılır. Son ulaşılan bulmacayı ve zorluğunu döner.
  */
-export function easeDown(
+type Eased = { puzzle: number[]; difficulty: Difficulty | 'reddet' };
+
+/** easeDown'ın her aday değerlendirmesinden sonra duran (yield) hali; arka plan dilimleri için. */
+function* easeDownSteps(
   puzzle: number[],
   solution: number[],
   wanted: Difficulty,
   rng: Rng,
   symmetric: boolean,
-): { puzzle: number[]; difficulty: Difficulty | 'reddet' } {
+): Generator<void, Eased, void> {
   let p = puzzle;
   let difficulty = grade(p, LEVEL[wanted]).difficulty;
   for (let step = 0; step < EASE_STEPS[wanted] && RANK[difficulty] > RANK[wanted]; step++) {
@@ -111,6 +122,7 @@ export function easeDown(
       const d = solvableFrom(base, added, LEVEL[wanted])
         ? grade(q, LEVEL[wanted]).difficulty
         : 'reddet';
+      yield;
       if (RANK[d] < RANK[wanted]) continue; // fazla kolaylaştırır
       if (!next || RANK[d] < RANK[next.d]) next = { q, d };
       if (RANK[d] === RANK[wanted]) break;
@@ -122,28 +134,50 @@ export function easeDown(
   return { puzzle: p, difficulty };
 }
 
+export function easeDown(
+  puzzle: number[],
+  solution: number[],
+  wanted: Difficulty,
+  rng: Rng,
+  symmetric: boolean,
+): Eased {
+  return drain(easeDownSteps(puzzle, solution, wanted, rng, symmetric));
+}
+
+/** Bir üreteci sonuna kadar eşzamanlı çalıştırır. */
+function drain<T>(it: Generator<void, T, void>): T {
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+
 /**
  * Bölüm 5.5: tam çözüm üret, hücre sil, grader'dan geçir. İstenenden zor çıkarsa ipucu
  * ekleyerek kolaylaştırılır; kolay çıkarsa baştan üretilir. En fazla maxTries denemeden sonra
  * en yakın sonuç kabul edilir. Tahmin gerektiren (reddedilen) bulmaca hiçbir zaman döndürülmez.
  *
- * Üreteç her denemeden sonra durur (yield); böylece arka plan üretimi (Bölüm 5.7) arayüzü
- * kilitlemeden küçük dilimlere bölünebilir. Dönüş değeri bulmacadır.
+ * Üreteç oyma bitince ve kolaylaştırmadaki her aday değerlendirmesinden sonra durur (yield);
+ * ölçümde bir adım çoğunlukla < 1 ms, en kötü ~15 ms sürüyor. Böylece arka plan üretimi (Bölüm 5.7) arayüzü
+ * kilitlemeden küçük dilimlere bölünebilir. Dönüş değeri bulmacadır. `exact` açıkken en yakın
+ * sonuca hiç düşülmez.
  */
 export function* generateSteps(
   difficulty: Difficulty,
   rng: Rng,
   options: Partial<GenerateOptions> = {},
 ): Generator<void, Puzzle, void> {
-  const opts = { symmetric: true, maxTries: MAX_TRIES[difficulty], ...options };
+  const opts = { symmetric: true, maxTries: MAX_TRIES[difficulty], exact: false, ...options };
   let best: { puzzle: number[]; solution: number[]; dist: number } | null = null;
   const cap = opts.maxTries * HARD_CAP_FACTOR;
-  for (let t = 0; t < cap && (t < opts.maxTries || !best || best.dist === Infinity); t++) {
-    if (t > 0) yield;
+  const more = (t: number) =>
+    opts.exact || (t < cap && (t < opts.maxTries || !best || best.dist === Infinity));
+  for (let t = 0; more(t); t++) {
     const solution: number[] = new Array(81).fill(0);
     fillRandom(solution, rng);
     const carved = carve(solution, TARGET_CLUES[difficulty], rng, opts.symmetric);
-    const r = easeDown(carved, solution, difficulty, rng, opts.symmetric);
+    yield;
+    const r = yield* easeDownSteps(carved, solution, difficulty, rng, opts.symmetric);
     const dist =
       r.difficulty === 'reddet' ? Infinity : Math.abs(RANK[r.difficulty] - RANK[difficulty]);
     if (dist === 0) return makePuzzle(r.puzzle, solution, difficulty);
@@ -159,11 +193,7 @@ export function generate(
   rng: Rng,
   options: Partial<GenerateOptions> = {},
 ): Puzzle {
-  const it = generateSteps(difficulty, rng, options);
-  for (;;) {
-    const r = it.next();
-    if (r.done) return r.value;
-  }
+  return drain(generateSteps(difficulty, rng, options));
 }
 
 function makePuzzle(puzzle: number[], solution: number[], difficulty: Difficulty): Puzzle {

@@ -1,4 +1,4 @@
-import { generate, TARGET_CLUES } from '../../src/engine/generator';
+import { PREGEN_OPTIONS, generate, generateSteps, TARGET_CLUES } from '../../src/engine/generator';
 import { grade, type Difficulty } from '../../src/engine/grader';
 import { mulberry32, seedFromString } from '../../src/engine/rng';
 import { countSolutions } from '../../src/engine/solver';
@@ -46,6 +46,27 @@ describe('generator', () => {
       const limit = difficulty === 'uzman' || difficulty === 'zor' ? 1000 : 400;
       expect(avgMs).toBeLessThan(limit);
     });
+  });
+
+  it('exact (önbellek yolu): en yakın sonuca düşmez, zor her zaman gerçekten zor', () => {
+    const rng = mulberry32(seedFromString('exact-zor'));
+    for (let n = 0; n < 12; n++) {
+      const p = generate('zor', rng, PREGEN_OPTIONS);
+      expect(grade(p.puzzle).difficulty).toBe('zor');
+      expect(countSolutions(p.puzzle.slice(), 2)).toBe(1);
+    }
+  });
+
+  it('generateSteps dilimlenebilir ve generate ile aynı sonucu verir', () => {
+    const it = generateSteps('uzman', mulberry32(5));
+    let steps = 0;
+    let r = it.next();
+    while (!r.done) {
+      steps++;
+      r = it.next();
+    }
+    expect(steps).toBeGreaterThan(1);
+    expect(r.value).toEqual(generate('uzman', mulberry32(5)));
   });
 
   it('aynı tohum birebir aynı bulmacayı verir', () => {

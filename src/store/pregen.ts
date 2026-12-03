@@ -1,6 +1,8 @@
 import {
+  PREGEN_OPTIONS,
   generate,
   generateSteps,
+  grade,
   isConsistent,
   mulberry32,
   type Difficulty,
@@ -48,6 +50,9 @@ function parseEntry(raw: unknown, difficulty: Difficulty): Entry | null {
   if (typeof e.symmetric !== 'boolean' || !p || p.difficulty !== difficulty) return null;
   if (!isBoard(p.puzzle, 0) || !isBoard(p.solution, 1) || !isConsistent(p.solution)) return null;
   if (p.puzzle.some((v, i) => v !== 0 && v !== p.solution![i])) return null;
+  // Önceki sürümler zor için "en yakın sonuç" kaydetmiş olabilir; yalnızca gerçekten
+  // istenen zorlukta olan bulmaca kabul edilir (derecelendirme < 1 ms).
+  if (grade(p.puzzle).difficulty !== difficulty) return null;
   return {
     symmetric: e.symmetric,
     puzzle: {
@@ -73,7 +78,9 @@ export async function loadPregen(): Promise<void> {
 
 /**
  * Bulmaca verir: önbellekte uygun (aynı simetri ayarıyla üretilmiş) varsa onu, yoksa hemen
- * üretir. Ardından boşalan yer için arka plan üretimi planlanır.
+ * üretir. Ardından boşalan yer için arka plan üretimi planlanır. Oyuncu beklerken yapılan bu
+ * anlık üretim, sınırlı denemeden sonra en yakın sonucu kabul edebilir (nadiren zor yerine
+ * orta); önbellekteki bulmacalar ise her zaman istenen zorluktadır.
  */
 export function takePuzzle(difficulty: Difficulty, symmetric: boolean): Puzzle {
   const hit = cache[difficulty];
@@ -103,7 +110,8 @@ export function fillPregen(symmetric: boolean): Promise<void> {
     try {
       for (const d of PREGEN_DIFFICULTIES) {
         if (hasPregen(d, symmetric)) continue;
-        const it = generateSteps(d, mulberry32(newSeed()), { symmetric });
+        // Arka planda en yakın sonuca düşülmez: gerçekten istenen zorluk çıkana kadar denenir.
+        const it = generateSteps(d, mulberry32(newSeed()), { ...PREGEN_OPTIONS, symmetric });
         let result: Puzzle | null = null;
         while (!result) {
           const sliceStart = Date.now();

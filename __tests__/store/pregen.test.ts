@@ -51,6 +51,28 @@ describe('önceden üretim önbelleği (Bölüm 5.7)', () => {
     expect(countSolutions(p.puzzle.slice(), 2)).toBe(1);
   }, 30_000);
 
+  it('önbellekteki her bulmaca gerçekten istenen zorlukta (zor için en yakın sonuç yok)', async () => {
+    await fillPregen(true);
+    for (const d of PREGEN_DIFFICULTIES) {
+      expect(grade(takePuzzle(d, true).puzzle).difficulty).toBe(d);
+    }
+  }, 60_000);
+
+  it('kayıtlı ama zorluğu tutmayan girdi (eski sürümün en yakın sonucu) atılır', async () => {
+    const orta = takePuzzle('orta', true); // gerçekten orta bir bulmaca
+    resetPregen();
+    await AsyncStorage.setItem(
+      KEYS.pregen,
+      JSON.stringify({
+        zor: { symmetric: true, puzzle: { ...orta, difficulty: 'zor' } },
+        orta: { symmetric: true, puzzle: orta },
+      }),
+    );
+    await loadPregen();
+    expect(hasPregen('zor', true)).toBe(false);
+    expect(hasPregen('orta', true)).toBe(true);
+  });
+
   it('önbellek boşken de bulmaca hemen verilir', () => {
     const p = takePuzzle('zor', true);
     expect(p.difficulty).toBe('zor');
