@@ -1,1 +1,127 @@
-// Bkz. docs/SUDOKU_PROJE.md — sonraki fazlarda uygulanacak.
+import { Fragment, useCallback, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { B, C, R } from '../engine';
+import { isWrong, useGameStore } from '../store/gameStore';
+import type { Palette } from '../theme/colors';
+import { Cell, type Highlight } from './Cell';
+
+const OUTER = 3;
+const THIN = 1;
+const THICK = 2;
+const RADIUS = 12;
+const BASE_SHADOW = 12;
+
+interface Props {
+  size: number;
+  colors: Palette;
+  highlightPeers?: boolean;
+  highlightSameDigits?: boolean;
+}
+
+interface Visual {
+  value: number;
+  notes: number;
+  given: boolean;
+  error: boolean;
+  highlight: Highlight;
+}
+
+/** Tahtanın kaplayacağı toplam yükseklik (taban gölgesi dahil). */
+export const boardFootprint = (size: number): number => size + BASE_SHADOW;
+
+export function Board({ size, colors, highlightPeers = true, highlightSameDigits = true }: Props) {
+  const game = useGameStore((s) => s.game);
+  const selected = useGameStore((s) => s.selected);
+  const select = useGameStore((s) => s.select);
+
+  const cellSize = (size - OUTER * 2 - THIN * 6 - THICK * 2) / 9;
+
+  const visuals = useMemo<Visual[]>(() => {
+    if (!game) return [];
+    const sel = selected;
+    const selValue = sel !== null ? game.values[sel] : 0;
+    return game.values.map((value, i) => {
+      let highlight: Highlight = 'none';
+      if (sel !== null) {
+        if (i === sel) highlight = 'selected';
+        else if (highlightSameDigits && selValue !== 0 && value === selValue) highlight = 'same';
+        else if (highlightPeers && (R(i) === R(sel) || C(i) === C(sel) || B(i) === B(sel)))
+          highlight = 'peer';
+      }
+      return {
+        value,
+        notes: game.notes[i],
+        given: game.puzzle[i] !== 0,
+        error: isWrong(game, i),
+        highlight,
+      };
+    });
+  }, [game, selected, highlightPeers, highlightSameDigits]);
+
+  const onPress = useCallback((i: number) => select(i), [select]);
+
+  if (!game) return null;
+
+  const sep = (k: number) => (k === 2 || k === 5 ? THICK : THIN);
+  const sepColor = (k: number) => (k === 2 || k === 5 ? colors.thick : colors.line);
+
+  return (
+    <View style={{ width: size, height: boardFootprint(size) }}>
+      <View
+        style={[
+          styles.shadow,
+          { top: BASE_SHADOW, width: size, height: size, backgroundColor: colors.bgShadow },
+        ]}
+      />
+      <View
+        accessibilityLabel="Sudoku tahtası"
+        style={[
+          styles.board,
+          {
+            width: size,
+            height: size,
+            borderColor: colors.thick,
+            backgroundColor: colors.board,
+          },
+        ]}
+      >
+        {Array.from({ length: 9 }, (_, r) => (
+          <Fragment key={r}>
+            <View style={styles.row}>
+              {Array.from({ length: 9 }, (_, c) => {
+                const i = r * 9 + c;
+                const v = visuals[i];
+                return (
+                  <Fragment key={c}>
+                    <Cell
+                      index={i}
+                      size={cellSize}
+                      value={v.value}
+                      notes={v.notes}
+                      given={v.given}
+                      error={v.error}
+                      highlight={v.highlight}
+                      colors={colors}
+                      onPress={onPress}
+                    />
+                    {c < 8 ? (
+                      <View style={{ width: sep(c), backgroundColor: sepColor(c) }} />
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </View>
+            {r < 8 ? <View style={{ height: sep(r), backgroundColor: sepColor(r) }} /> : null}
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  shadow: { position: 'absolute', left: 0, borderRadius: RADIUS },
+  board: { borderWidth: OUTER, borderRadius: RADIUS, overflow: 'hidden' },
+  row: { flexDirection: 'row' },
+});
