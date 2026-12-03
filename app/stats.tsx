@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '../src/components/ScreenHeader';
@@ -16,6 +16,7 @@ import { localDateKey } from '../src/utils/daily';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
 import { DIFFICULTY_LABELS, formatTime } from '../src/utils/format';
+import { confirmAction } from '../src/utils/platform';
 
 function Tile({ label, value }: { label: string; value: string }) {
   const colors = useColors();
@@ -63,10 +64,13 @@ export default function StatsScreen() {
   ];
 
   const confirmReset = () =>
-    Alert.alert('İstatistikleri sıfırla', 'Tüm zorluklardaki istatistikler silinecek.', [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Sıfırla', style: 'destructive', onPress: reset },
-    ]);
+    confirmAction({
+      title: 'İstatistikleri sıfırla',
+      message: 'Tüm zorluklardaki istatistikler silinecek.',
+      confirmText: 'Sıfırla',
+      destructive: true,
+      onConfirm: reset,
+    });
 
   return (
     <View

@@ -5,10 +5,14 @@ import { AccessibilityInfo } from 'react-native';
 import { useGameStore } from '../store/gameStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { announcementFor, detectFeedback, type FeedbackEvent } from './feedback';
+import { HAPTICS_SUPPORTED } from './platform';
 
-/** Bölüm 9.5 — olay → titreşim türü. Hata olursa sessizce yutulur (ör. desteklemeyen cihaz). */
+/**
+ * Bölüm 9.5 — olay → titreşim türü. Web'de hiç çalışmaz; hata olursa sessizce yutulur (ör.
+ * desteklemeyen cihaz).
+ */
 export function playHaptic(event: FeedbackEvent): void {
-  if (!useSettingsStore.getState().haptics) return;
+  if (!HAPTICS_SUPPORTED || !useSettingsStore.getState().haptics) return;
   let p: Promise<void>;
   switch (event) {
     case 'select':
@@ -32,7 +36,7 @@ export function playHaptic(event: FeedbackEvent): void {
 
 /**
  * Oyun ekranında store değişikliklerini dinleyip titreşim çalar ve hamlenin sonucunu ekran
- * okuyucuya duyurur (ekran okuyucu kapalıyken duyuru etkisizdir).
+ * okuyucuya duyurur (ekran okuyucu kapalıyken ve web'de duyuru etkisizdir).
  */
 export function useGameHaptics(): void {
   useEffect(

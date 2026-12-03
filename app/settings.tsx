@@ -8,6 +8,7 @@ import { ThemePicker } from '../src/components/ThemePicker';
 import { useSettingsStore, type MistakeLimit, type Settings } from '../src/store/settingsStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
+import { HAPTICS_SUPPORTED } from '../src/utils/platform';
 
 type BoolKey = {
   [K in keyof Settings]: Settings[K] extends boolean ? K : never;
@@ -195,8 +196,8 @@ export default function SettingsScreen() {
           />
         </Group>
 
-        <Group title="Ses ve titreşim">
-          <Toggle k="haptics" label="Titreşim" />
+        <Group title={HAPTICS_SUPPORTED ? 'Ses ve titreşim' : 'Ses'}>
+          {HAPTICS_SUPPORTED ? <Toggle k="haptics" label="Titreşim" /> : null}
           <Toggle k="sound" label="Ses" hint="Yakında" disabled last />
         </Group>
 

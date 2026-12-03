@@ -9,12 +9,14 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { useGameStore } from '../src/store/gameStore';
 import { loadPregen } from '../src/store/pregen';
 import { useSettingsStore } from '../src/store/settingsStore';
 import { useStatsStore } from '../src/store/statsStore';
 import { useColors } from '../src/theme/colors';
+import { IS_WEB, WEB_MAX_WIDTH } from '../src/utils/platform';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -50,10 +52,22 @@ export default function RootLayout() {
   // Fontlar, ayarlar ve kayıtlı oyun yüklenene kadar splash açık kalır; yanlış tema bir an bile görünmez.
   if (!ready) return null;
 
+  const stack = (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+  );
   return (
     <>
       <StatusBar style={colors.statusBar} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+      {IS_WEB ? (
+        // Web: geniş ekranda telefon genişliğinde ortalanmış sütun (bkz. frameWidth).
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: WEB_MAX_WIDTH, alignSelf: 'center' }}>
+            {stack}
+          </View>
+        </View>
+      ) : (
+        stack
+      )}
     </>
   );
 }

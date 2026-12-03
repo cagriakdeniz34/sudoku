@@ -939,14 +939,25 @@ Her fazın altında Claude Code'a **aynen yapıştırabileceğin** bir komut ve 
 
 ---
 
-### Faz 8 — Yayına hazırlık
+### Faz 8 — Web sürümü, README ve APK hazırlığı
+
+> Mağaza yayını şimdilik yok; özgün Faz 8 (gizlilik politikası, store metinleri) ertelendi. Bölüm 19
+> ileride mağazaya çıkılırsa geçerli.
 
 **Komut:**
-> Bölüm 19'u uygula: app.json'da uygulama adı, paket adı (com.<kullanıcıadı>.sudoku), sürüm, ikon ve splash ayarlarını yap. eas.json oluştur (development, preview, production profilleri). Android için preview APK derlemesi alacak komutları hazırla. Basit bir gizlilik politikası metni yaz (veri toplanmıyor, her şey cihazda). Store açıklaması için Türkçe ve İngilizce kısa/uzun metin taslağı hazırla.
+> Projeyi Expo web ile derlenebilir hâle getir (react-native-web; web'de çalışmayan haptics gibi özellikler sessizce devre dışı kalsın, çökmesin). GitHub Pages'e yayınlamak için master'a her push'ta web sürümünü derleyip yayınlayan bir GitHub Actions iş akışı ekle. Türkçe ve İngilizce README yaz (açıklama, "Hemen oyna" linki, özellikler, teknoloji yığını, mimari özeti, test komutları, ekran görüntüsü yer tutucuları; docs/screenshots/). app.json ve eas.json'u Android preview APK derlemesine hazır bırak, derleme yapma.
+
+**Uygulama notları:**
+- `src/utils/platform.ts`: web farkları tek yerde. Web'de titreşim çalınmaz ve ayarı gizlenir; RN `Alert` web'de hiçbir şey yapmadığı için onaylar (`confirmAction`) tarayıcının `confirm` penceresiyle sorulur; geniş ekranda uygulama 560 px'lik ortalanmış bir sütunda çizilir (oyun ekranı tahta boyutunu bu sütuna göre hesaplar). Hamle duyuruları web'de etkisizdir (react-native-web `announceForAccessibility` boş).
+- `app.json`: `web.output: "single"` (tek sayfa), `experiments.baseUrl: "/sudoku"` (GitHub Pages alt yolu), `android.package` / `ios.bundleIdentifier` = `com.cagriakdeniz34.sudoku`, `versionCode` 1.
+- `.github/workflows/deploy-web.yml`: tsc + eslint + jest geçerse `expo export --platform web`, `404.html` (doğrudan açılan alt sayfalar için) ve `.nojekyll` ekler, Pages'e yükler.
+- `eas.json`: development (debug APK), preview (APK, internal), production (AAB). `eas init` ile projectId eklenince `npm run build:apk` çalışır.
 
 **Kabul kriterleri:**
-- [ ] `eas build -p android --profile preview` ile APK alınıp telefona kurulabiliyor.
-- [ ] Gizlilik politikası ve store metinleri hazır.
+- [ ] Site `https://cagriakdeniz34.github.io/sudoku/` adresinde açılıyor ve oynanabiliyor.
+- [ ] Web'de haptics/onay gibi farklar çökme yapmıyor.
+- [ ] README iki dilde, ekran görüntüsü yerleri hazır.
+- [ ] `eas build -p android --profile preview` çalışmaya hazır (derleme kullanıcıda).
 
 ---
 

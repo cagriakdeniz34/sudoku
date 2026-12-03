@@ -7,9 +7,13 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.cagriakdeniz34.sudoku",
+      "buildNumber": "1"
     },
     "android": {
+      "package": "com.cagriakdeniz34.sudoku",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#7B6BC6",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -19,7 +23,13 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Sudoku",
+      "shortName": "Sudoku",
+      "lang": "tr",
+      "themeColor": "#7B6BC6",
+      "backgroundColor": "#E9E4F5"
     },
     "plugins": [
       "expo-router",
@@ -32,13 +42,16 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#E9E4F5",
-          "dark": { "backgroundColor": "#1F1B2E" }
+          "dark": {
+            "backgroundColor": "#1F1B2E"
+          }
         }
       ]
     ],
     "scheme": "sudoku",
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "baseUrl": "/sudoku"
     }
   }
 }

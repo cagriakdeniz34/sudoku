@@ -16,6 +16,7 @@ import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
 import { gameLayout } from '../src/utils/gameLayout';
 import { useGameHaptics } from '../src/utils/haptics';
+import { frameWidth } from '../src/utils/platform';
 
 const GAP = 14;
 /** Araç çubuğu + tuş takımı bloğunun yüksekliği. */
@@ -67,7 +68,7 @@ export default function GameScreen() {
   // Düzen (Bölüm 8.2): bkz. gameLayout. İpucu paneli açılınca tahta ne küçülür ne kayar.
   const bodyHeight = measuredBody || height - insets.top - insets.bottom - HEADER_HEIGHT;
   const { boardSize, topSpace, panelMax } = gameLayout({
-    contentWidth: width - insets.left - insets.right,
+    contentWidth: frameWidth(width) - insets.left - insets.right,
     bodyHeight,
     boardExtra: boardFootprint(0),
     controlsHeight: CONTROLS_HEIGHT,
