@@ -1,7 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { KEYS } from '../../src/storage/persist';
-import { DEFAULT_SETTINGS, parseSettings, useSettingsStore } from '../../src/store/settingsStore';
+import {
+  DEFAULT_SETTINGS,
+  effectiveMistakeLimit,
+  parseSettings,
+  useSettingsStore,
+} from '../../src/store/settingsStore';
 import { getPalette, resolveDark } from '../../src/theme/colors';
 import { THEMES } from '../../src/theme/palettes';
 
@@ -13,8 +18,21 @@ beforeEach(async () => {
 });
 
 describe('settingsStore', () => {
-  it('varsayılan: lavanta + sistem', () => {
-    expect(DEFAULT_SETTINGS).toEqual({ themeId: 'lavanta', appearance: 'sistem' });
+  it('varsayılanlar Bölüm 11 ile aynı', () => {
+    expect(DEFAULT_SETTINGS).toEqual({
+      mistakeLimit: 3,
+      showMistakes: true,
+      highlightSameDigits: true,
+      highlightPeers: true,
+      autoRemoveNotes: true,
+      hideCompletedDigits: true,
+      showTimer: true,
+      haptics: true,
+      sound: false,
+      themeId: 'lavanta',
+      appearance: 'sistem',
+      symmetricPuzzles: true,
+    });
   });
 
   it('kayıt yoksa varsayılanlarla yüklenir', async () => {
@@ -29,6 +47,7 @@ describe('settingsStore', () => {
     useSettingsStore.getState().setAppearance('koyu');
     await flush();
     expect(JSON.parse((await AsyncStorage.getItem(KEYS.settings))!)).toEqual({
+      ...DEFAULT_SETTINGS,
       themeId: 'kum',
       appearance: 'koyu',
     });
@@ -43,9 +62,36 @@ describe('settingsStore', () => {
     expect(useSettingsStore.getState()).toMatchObject(DEFAULT_SETTINGS);
     expect(parseSettings({ themeId: 'mor', appearance: 'açık' })).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings({ themeId: 'adacayi', appearance: 'acik' })).toEqual({
+      ...DEFAULT_SETTINGS,
       themeId: 'adacayi',
       appearance: 'acik',
     });
+  });
+
+  it('tüm ayarlar kaydedilir; geçersiz alanlar tek tek varsayılana döner', async () => {
+    const st = useSettingsStore.getState();
+    st.set('mistakeLimit', 'yok');
+    st.set('haptics', false);
+    st.set('showTimer', false);
+    await flush();
+    useSettingsStore.setState({ ...DEFAULT_SETTINGS, hydrated: false });
+    await useSettingsStore.getState().load();
+    expect(useSettingsStore.getState()).toMatchObject({
+      mistakeLimit: 'yok',
+      haptics: false,
+      showTimer: false,
+      showMistakes: true,
+    });
+    expect(parseSettings({ mistakeLimit: 4, haptics: 'evet', sound: true })).toEqual({
+      ...DEFAULT_SETTINGS,
+      sound: true,
+    });
+  });
+
+  it('geçerli hata sınırı: yok veya hatalar gizliyse null', () => {
+    expect(effectiveMistakeLimit({ mistakeLimit: 5, showMistakes: true })).toBe(5);
+    expect(effectiveMistakeLimit({ mistakeLimit: 'yok', showMistakes: true })).toBeNull();
+    expect(effectiveMistakeLimit({ mistakeLimit: 3, showMistakes: false })).toBeNull();
   });
 });
 

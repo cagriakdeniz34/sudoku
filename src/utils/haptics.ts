@@ -1,0 +1,46 @@
+import * as Haptics from 'expo-haptics';
+import { useEffect } from 'react';
+
+import { useGameStore } from '../store/gameStore';
+import { useSettingsStore } from '../store/settingsStore';
+import { detectFeedback, type FeedbackEvent } from './feedback';
+
+/** Bölüm 9.5 — olay → titreşim türü. Hata olursa sessizce yutulur (ör. desteklemeyen cihaz). */
+export function playHaptic(event: FeedbackEvent): void {
+  if (!useSettingsStore.getState().haptics) return;
+  let p: Promise<void>;
+  switch (event) {
+    case 'select':
+      p = Haptics.selectionAsync();
+      break;
+    case 'correct':
+      p = Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      break;
+    case 'group':
+      p = Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      break;
+    case 'error':
+      p = Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      break;
+    case 'win':
+      p = Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      break;
+  }
+  p.catch(() => {});
+}
+
+/** Oyun ekranında store değişikliklerini dinleyip titreşim çalar. */
+export function useGameHaptics(): void {
+  useEffect(
+    () =>
+      useGameStore.subscribe((s, prev) => {
+        if (s.selected !== prev.selected && s.selected !== null && s.game === prev.game) {
+          playHaptic('select');
+          return;
+        }
+        const event = detectFeedback(prev.game, s.game, useSettingsStore.getState().showMistakes);
+        if (event) playHaptic(event);
+      }),
+    [],
+  );
+}

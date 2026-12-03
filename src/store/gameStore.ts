@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { C, PEERS, R, generate, mulberry32, type Difficulty, type Rng } from '../engine';
 import { KEYS, loadJSON, removeKey, saveJSON } from '../storage/persist';
+import { DEFAULT_SETTINGS, effectiveMistakeLimit, useSettingsStore } from './settingsStore';
 
 export type CellIndex = number; // 0..80
 
@@ -32,8 +33,8 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
 
 /** Bölüm 4.8 — zorluğa göre ipucu hakkı. */
 export const HINTS: Record<Difficulty, number> = { kolay: 3, orta: 3, zor: 2, uzman: 1 };
-/** Bölüm 4.9 — Faz 4'te ayarlardan (3 / 5 / yok) gelecek. */
-export const MISTAKE_LIMIT = 3;
+/** Bölüm 4.9 — varsayılan hata sınırı; oyunda geçerli olan ayarlardan gelir (3 / 5 / yok). */
+export const MISTAKE_LIMIT = effectiveMistakeLimit(DEFAULT_SETTINGS) as number;
 export const MAX_HISTORY = 300;
 export const SAVE_DEBOUNCE_MS = 300;
 
@@ -138,6 +139,12 @@ function foldTime(g: GameState, runningSince: number | null, now: number): GameS
     : { ...g, elapsedMs: g.elapsedMs + Math.max(0, now - runningSince) };
 }
 
+/** "Notları otomatik temizle" açıksa doğru rakamı komşu notlardan siler. */
+function clearPeerNotes(notes: number[], i: CellIndex, d: number): void {
+  if (!useSettingsStore.getState().autoRemoveNotes) return;
+  for (const p of PEERS[i]) notes[p] &= ~noteBit(d);
+}
+
 const freshState = (game: GameState) => ({
   game,
   selected: null,
@@ -153,17 +160,32 @@ export const useGameStore = create<GameStore>()((set, get) => {
    * kazanma/kaybetme kontrolü yapar. Oyun biterse işleyen süre o an elapsedMs'e eklenir
    * ki kaydedilmemiş saniyeler kaybolmasın.
    */
-  const commit = (g: GameState, values: number[], notes: number[], extra: Partial<GameState>) => {
+  const commit = (
+    g: GameState,
+    values: number[],
+    notes: number[],
+    extra: Partial<GameState>,
+    also: { selected?: CellIndex } = {},
+  ) => {
     const history = [...get().history, { values: g.values, notes: g.notes }];
     if (history.length > MAX_HISTORY) history.shift();
     const next: GameState = { ...g, ...extra, values, notes };
+    // Sınır yalnızca yeni bir hata yapıldığında denetlenir; ayar oyun ortasında düşürülse bile
+    // not girmek gibi zararsız bir hamle oyunu bitirmez.
+    const limit = effectiveMistakeLimit(useSettingsStore.getState());
     if (values.every((v, i) => v === g.solution[i])) next.status = 'won';
-    else if (next.mistakes >= MISTAKE_LIMIT) next.status = 'lost';
+    else if (extra.mistakes !== undefined && limit !== null && next.mistakes >= limit)
+      next.status = 'lost';
 
     if (next.status !== 'playing') {
-      set({ game: foldTime(next, get().runningSince, Date.now()), history, runningSince: null });
+      set({
+        ...also,
+        game: foldTime(next, get().runningSince, Date.now()),
+        history,
+        runningSince: null,
+      });
     } else {
-      set({ game: next, history });
+      set({ ...also, game: next, history });
     }
   };
 
@@ -181,7 +203,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
     runningSince: null,
 
     newGame(difficulty, seed = newSeed()) {
-      const { puzzle, solution } = generate(difficulty, mulberry32(seed));
+      const symmetric = useSettingsStore.getState().symmetricPuzzles;
+      const { puzzle, solution } = generate(difficulty, mulberry32(seed), { symmetric });
       set(
         freshState({
           id: makeId(),
@@ -263,7 +286,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       values[i] = digit;
       notes[i] = 0;
       if (digit === g.solution[i]) {
-        for (const p of PEERS[i]) notes[p] &= ~noteBit(digit);
+        clearPeerNotes(notes, i, digit);
         commit(g, values, notes, {});
       } else {
         commit(g, values, notes, { mistakes: g.mistakes + 1 });
@@ -311,9 +334,15 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const notes = g.notes.slice();
       values[target] = d;
       notes[target] = 0;
-      for (const p of PEERS[target]) notes[p] &= ~noteBit(d);
-      set({ selected: target });
-      commit(g, values, notes, { hintsLeft: g.hintsLeft - 1, hintsUsed: g.hintsUsed + 1 });
+      clearPeerNotes(notes, target, d);
+      // Seçim ve tablo tek güncellemede değişir (tek titreşim).
+      commit(
+        g,
+        values,
+        notes,
+        { hintsLeft: g.hintsLeft - 1, hintsUsed: g.hintsUsed + 1 },
+        { selected: target },
+      );
     },
 
     toggleNoteMode() {

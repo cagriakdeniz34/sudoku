@@ -15,6 +15,8 @@ interface Props {
   themeStyle: ThemeStyle;
   highlightPeers?: boolean;
   highlightSameDigits?: boolean;
+  /** false: yanlış rakamlar oyun bitene kadar kırmızı gösterilmez (Bölüm 11). */
+  showErrors?: boolean;
 }
 
 interface Visual {
@@ -34,6 +36,7 @@ export function Board({
   themeStyle,
   highlightPeers = true,
   highlightSameDigits = true,
+  showErrors = true,
 }: Props) {
   const game = useGameStore((s) => s.game);
   const selected = useGameStore((s) => s.selected);
@@ -58,11 +61,11 @@ export function Board({
         value,
         notes: game.notes[i],
         given: game.puzzle[i] !== 0,
-        error: isWrong(game, i),
+        error: (showErrors || game.status !== 'playing') && isWrong(game, i),
         highlight,
       };
     });
-  }, [game, selected, highlightPeers, highlightSameDigits]);
+  }, [game, selected, highlightPeers, highlightSameDigits, showErrors]);
 
   const onPress = useCallback((i: number) => select(i), [select]);
 

@@ -9,9 +9,11 @@ import { NumberPad, PAD_HEIGHT } from '../src/components/NumberPad';
 import { ResultSheet } from '../src/components/ResultSheet';
 import { SheetButton } from '../src/components/SheetButton';
 import { Toolbar, TOOLBAR_HEIGHT } from '../src/components/Toolbar';
-import { MISTAKE_LIMIT, flushSave, useGameStore } from '../src/store/gameStore';
+import { flushSave, useGameStore } from '../src/store/gameStore';
+import { useMistakeLimit, useSettingsStore } from '../src/store/settingsStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
+import { useGameHaptics } from '../src/utils/haptics';
 
 const GAP = 14;
 
@@ -23,6 +25,14 @@ export default function GameScreen() {
   const gameId = useGameStore((s) => s.game?.id);
   const paused = useGameStore((s) => s.paused);
   const difficulty = useGameStore((s) => s.game?.difficulty);
+  const mistakeLimit = useMistakeLimit();
+  const showMistakes = useSettingsStore((s) => s.showMistakes);
+  const showTimer = useSettingsStore((s) => s.showTimer);
+  const highlightPeers = useSettingsStore((s) => s.highlightPeers);
+  const highlightSameDigits = useSettingsStore((s) => s.highlightSameDigits);
+  const hideCompletedDigits = useSettingsStore((s) => s.hideCompletedDigits);
+
+  useGameHaptics();
 
   // Süre yalnızca bu ekran odaktayken işler; yeni/sıfırlanan oyunda (id değişir) yeniden başlar.
   useFocusEffect(
@@ -83,7 +93,13 @@ export default function GameScreen() {
       ]}
     >
       <View style={{ width: boardSize }}>
-        <GameHeader colors={colors} mistakeLimit={MISTAKE_LIMIT} onBack={goMenu} />
+        <GameHeader
+          colors={colors}
+          mistakeLimit={mistakeLimit}
+          showMistakes={showMistakes}
+          showTimer={showTimer}
+          onBack={goMenu}
+        />
       </View>
       <View style={styles.boardArea}>
         {paused ? (
@@ -105,16 +121,28 @@ export default function GameScreen() {
             </View>
           </View>
         ) : (
-          <Board size={boardSize} colors={colors} themeStyle={themeStyle} />
+          <Board
+            size={boardSize}
+            colors={colors}
+            themeStyle={themeStyle}
+            highlightPeers={highlightPeers}
+            highlightSameDigits={highlightSameDigits}
+            showErrors={showMistakes}
+          />
         )}
       </View>
       <View style={{ width: boardSize, gap: GAP }}>
         <Toolbar colors={colors} />
-        <NumberPad width={boardSize} colors={colors} themeStyle={themeStyle} />
+        <NumberPad
+          width={boardSize}
+          colors={colors}
+          themeStyle={themeStyle}
+          hideCompletedDigits={hideCompletedDigits}
+        />
       </View>
 
       <ResultSheet
-        mistakeLimit={MISTAKE_LIMIT}
+        mistakeLimit={mistakeLimit}
         onNewGame={() => difficulty && useGameStore.getState().newGame(difficulty)}
         onRetry={() => useGameStore.getState().restartSame()}
         onMenu={goMenu}

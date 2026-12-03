@@ -70,7 +70,7 @@ function MiniBoard({ p, style }: { p: Palette; style: ThemeStyle }) {
   );
 }
 
-/** Tema ve görünüm seçici (docs/TEMALAR.md Bölüm 6). Faz 4'te Ayarlar ekranına taşınacak. */
+/** Tema ve görünüm seçici (docs/TEMALAR.md Bölüm 6); Ayarlar ekranında kullanılır. */
 export function ThemePicker() {
   const colors = useColors();
   const dark = useIsDark();

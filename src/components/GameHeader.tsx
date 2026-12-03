@@ -13,6 +13,8 @@ const FLUSH_EVERY_S = 5;
 interface Props {
   colors: Palette;
   mistakeLimit: number | null;
+  showMistakes?: boolean;
+  showTimer?: boolean;
   onBack: () => void;
 }
 
@@ -41,7 +43,13 @@ function useLiveElapsed(): number {
   return liveElapsed({ game, runningSince }, Math.max(now, runningSince ?? 0));
 }
 
-export function GameHeader({ colors, mistakeLimit, onBack }: Props) {
+export function GameHeader({
+  colors,
+  mistakeLimit,
+  showMistakes = true,
+  showTimer = true,
+  onBack,
+}: Props) {
   const difficulty = useGameStore((s) => s.game?.difficulty);
   const mistakes = useGameStore((s) => s.game?.mistakes ?? 0);
   const playing = useGameStore((s) => s.game?.status === 'playing');
@@ -65,19 +73,24 @@ export function GameHeader({ colors, mistakeLimit, onBack }: Props) {
       <Text style={[styles.difficulty, text]} numberOfLines={1}>
         {difficulty ? DIFFICULTY_LABELS[difficulty] : ''}
       </Text>
-      <Text
-        style={[styles.info, text]}
-        accessibilityLabel={`Hata ${mistakes}${mistakeLimit ? ` / ${mistakeLimit}` : ''}`}
-      >
-        Hata {mistakes}
-        {mistakeLimit ? `/${mistakeLimit}` : ''}
-      </Text>
-      <Text
-        style={[styles.info, styles.time, text]}
-        accessibilityLabel={`Süre ${formatTime(elapsed)}`}
-      >
-        {formatTime(elapsed)}
-      </Text>
+      {showMistakes ? (
+        <Text
+          style={[styles.info, text]}
+          accessibilityLabel={`Hata ${mistakes}${mistakeLimit ? ` / ${mistakeLimit}` : ''}`}
+        >
+          Hata {mistakes}
+          {mistakeLimit ? `/${mistakeLimit}` : ''}
+        </Text>
+      ) : null}
+      {/* Süre gizliyken de arka planda tutulur (Bölüm 11). */}
+      {showTimer ? (
+        <Text
+          style={[styles.info, styles.time, text]}
+          accessibilityLabel={`Süre ${formatTime(elapsed)}`}
+        >
+          {formatTime(elapsed)}
+        </Text>
+      ) : null}
       <Pressable
         onPress={paused ? resume : pause}
         disabled={!playing}

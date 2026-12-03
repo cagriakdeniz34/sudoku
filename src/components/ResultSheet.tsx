@@ -37,7 +37,11 @@ export function ResultSheet({ mistakeLimit, onNewGame, onRetry, onMenu }: Props)
           {won ? 'Tebrikler!' : 'Oyun bitti'}
         </Text>
         <Text style={[styles.subtitle, { color: colors.note }]}>
-          {won ? 'Bulmacayı çözdün.' : `${mistakeLimit ?? ''} hata hakkın doldu.`}
+          {won
+            ? 'Bulmacayı çözdün.'
+            : mistakeLimit
+              ? `${mistakeLimit} hata hakkın doldu.`
+              : 'Hata hakkın doldu.'}
         </Text>
       </View>
       {/* Faz 6: istatistiklerle birlikte "Yeni kişisel rekor" rozeti eklenecek. */}
