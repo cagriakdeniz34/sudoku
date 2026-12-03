@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { useGameStore } from '../src/store/gameStore';
 import { loadPregen } from '../src/store/pregen';
 import { useSettingsStore } from '../src/store/settingsStore';
+import { useStatsStore } from '../src/store/statsStore';
 import { useColors } from '../src/theme/colors';
 
 SplashScreen.preventAutoHideAsync();
@@ -25,13 +26,16 @@ export default function RootLayout() {
     Nunito_900Black,
   });
   const settingsLoaded = useSettingsStore((s) => s.hydrated);
+  const statsLoaded = useStatsStore((s) => s.hydrated);
   const [gameLoaded, setGameLoaded] = useState(false);
   const colors = useColors();
-  const ready = (fontsLoaded || !!fontError) && settingsLoaded && gameLoaded;
+  const ready = (fontsLoaded || !!fontError) && settingsLoaded && statsLoaded && gameLoaded;
 
   useEffect(() => {
     void useSettingsStore.getState().load();
     void loadPregen();
+    // İstatistikler oyun oynanmadan önce yüklenir ki sonuçlar kayıtlı verinin üstüne yazılsın.
+    void useStatsStore.getState().load();
     // Kayıtlı oyun yüklenmeden menü çizilmez ki "Devam et" sonradan belirmesin.
     void useGameStore
       .getState()

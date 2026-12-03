@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Board, boardFootprint } from '../src/components/Board';
 import { GameHeader, HEADER_HEIGHT } from '../src/components/GameHeader';
+import { HintPanel } from '../src/components/HintPanel';
 import { NumberPad, PAD_HEIGHT } from '../src/components/NumberPad';
 import { ResultSheet } from '../src/components/ResultSheet';
 import { SheetButton } from '../src/components/SheetButton';
@@ -31,6 +32,8 @@ export default function GameScreen() {
   const highlightPeers = useSettingsStore((s) => s.highlightPeers);
   const highlightSameDigits = useSettingsStore((s) => s.highlightSameDigits);
   const hideCompletedDigits = useSettingsStore((s) => s.hideCompletedDigits);
+  const showAutoNotes = useSettingsStore((s) => s.autoNotes);
+  const hintOpen = useGameStore((s) => s.hintInfo !== null);
 
   useGameHaptics();
 
@@ -132,13 +135,24 @@ export default function GameScreen() {
         )}
       </View>
       <View style={{ width: boardSize, gap: GAP }}>
-        <Toolbar colors={colors} />
-        <NumberPad
-          width={boardSize}
-          colors={colors}
-          themeStyle={themeStyle}
-          hideCompletedDigits={hideCompletedDigits}
-        />
+        {hintOpen ? (
+          // Akıllı ipucu açıklaması araç çubuğu + tuş takımının yerini alır (aynı yükseklik).
+          <HintPanel
+            height={TOOLBAR_HEIGHT + GAP + PAD_HEIGHT}
+            colors={colors}
+            themeStyle={themeStyle}
+          />
+        ) : (
+          <>
+            <Toolbar colors={colors} showAutoNotes={showAutoNotes} />
+            <NumberPad
+              width={boardSize}
+              colors={colors}
+              themeStyle={themeStyle}
+              hideCompletedDigits={hideCompletedDigits}
+            />
+          </>
+        )}
       </View>
 
       <ResultSheet

@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Palette, ThemeStyle } from '../theme/colors';
 import { digitSize, fonts, givenFont, noteSize, userFont } from '../theme/typography';
 
-export type Highlight = 'none' | 'peer' | 'same' | 'selected';
+/** 'hint': akıllı ipucunun desen hücreleri. */
+export type Highlight = 'none' | 'peer' | 'same' | 'selected' | 'hint';
 
 export interface CellProps {
   index: number;
@@ -55,7 +56,7 @@ function CellView({
       : colors.errorBg
     : highlight === 'selected'
       ? colors.selected
-      : highlight === 'same'
+      : highlight === 'same' || highlight === 'hint'
         ? colors.same
         : highlight === 'peer'
           ? colors.peer

@@ -183,6 +183,11 @@ export default function SettingsScreen() {
           <Toggle k="highlightPeers" label="Satır/sütun/kutu vurgula" />
           <Toggle k="autoRemoveNotes" label="Notları otomatik temizle" />
           <Toggle
+            k="autoNotes"
+            label="Otomatik not"
+            hint="Araç çubuğuna düğme ekler; kullanılan oyun yardımlı sayılır ve rekora girmez"
+          />
+          <Toggle
             k="hideCompletedDigits"
             label="Tamamlanan rakamları gizle"
             hint="Tuş takımında"

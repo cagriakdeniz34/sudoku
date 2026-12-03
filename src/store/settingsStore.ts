@@ -20,6 +20,8 @@ export interface Settings {
   highlightSameDigits: boolean;
   highlightPeers: boolean;
   autoRemoveNotes: boolean;
+  /** Araç çubuğunda "Oto not" düğmesi (Bölüm 4.5, varsayılan kapalı). */
+  autoNotes: boolean;
   hideCompletedDigits: boolean;
   showTimer: boolean;
   haptics: boolean;
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highlightSameDigits: true,
   highlightPeers: true,
   autoRemoveNotes: true,
+  autoNotes: false,
   hideCompletedDigits: true,
   showTimer: true,
   haptics: true,
@@ -51,6 +54,7 @@ const BOOLEAN_KEYS = [
   'highlightSameDigits',
   'highlightPeers',
   'autoRemoveNotes',
+  'autoNotes',
   'hideCompletedDigits',
   'showTimer',
   'haptics',

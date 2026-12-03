@@ -18,6 +18,7 @@ interface Props {
 export function ResultSheet({ mistakeLimit, onNewGame, onRetry, onMenu }: Props) {
   const colors = useColors();
   const game = useGameStore((s) => s.game);
+  const newRecord = useGameStore((s) => s.newRecord);
   const status = game?.status;
   const visible = status === 'won' || status === 'lost';
   const won = status === 'won';
@@ -44,7 +45,18 @@ export function ResultSheet({ mistakeLimit, onNewGame, onRetry, onMenu }: Props)
               : 'Hata hakkın doldu.'}
         </Text>
       </View>
-      {/* Faz 6: istatistiklerle birlikte "Yeni kişisel rekor" rozeti eklenecek. */}
+      {won && newRecord ? (
+        <View style={[styles.record, { backgroundColor: colors.selected }]}>
+          <Text style={[styles.recordText, { color: colors.selectedInk }]}>
+            🏆 Yeni kişisel rekor!
+          </Text>
+        </View>
+      ) : null}
+      {won && game?.assisted ? (
+        <Text style={[styles.assisted, { color: colors.note }]}>
+          Otomatik not kullanıldığı için bu oyun rekora girmez.
+        </Text>
+      ) : null}
       <View style={[styles.stats, { backgroundColor: colors.peer }]}>
         {rows.map(([label, value]) => (
           <View key={label} style={styles.stat} accessible accessibilityLabel={`${label} ${value}`}>
@@ -77,4 +89,7 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.black, fontSize: 22, fontVariant: ['tabular-nums'] },
   statLabel: { fontFamily: fonts.bold, fontSize: 13 },
   buttons: { gap: 10 },
+  record: { alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14 },
+  recordText: { fontFamily: fonts.black, fontSize: 15 },
+  assisted: { fontFamily: fonts.bold, fontSize: 13, textAlign: 'center' },
 });

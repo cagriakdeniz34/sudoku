@@ -1,9 +1,20 @@
 import { create } from 'zustand';
 
-import { C, PEERS, R, generate, mulberry32, type Difficulty, type Rng } from '../engine';
+import {
+  C,
+  PEERS,
+  R,
+  generate,
+  mulberry32,
+  nextPlacement,
+  type Difficulty,
+  type Rng,
+} from '../engine';
 import { KEYS, loadJSON, removeKey, saveJSON } from '../storage/persist';
+import { describeHint, type HintInfo } from '../utils/hintText';
 import { takePuzzle } from './pregen';
 import { DEFAULT_SETTINGS, effectiveMistakeLimit, useSettingsStore } from './settingsStore';
+import { useStatsStore } from './statsStore';
 
 export type CellIndex = number; // 0..80
 
@@ -107,6 +118,10 @@ interface GameStore {
   history: HistoryEntry[];
   /** Süre işliyorsa bu dilimin başladığı an (epoch ms); durmuşsa null. Kaydedilmez. */
   runningSince: number | null;
+  /** Akıllı ipucunun ilk basışında gösterilen açıklama; ikinci basış rakamı yerleştirir. */
+  hintInfo: HintInfo | null;
+  /** Son biten oyun yeni bir en iyi süre rekoru mu (sonuç sayfası rozeti için). */
+  newRecord: boolean;
 
   /** seed verilirse bulmaca o tohumdan üretilir; yoksa önceden üretim önbelleğinden alınır. */
   newGame(difficulty: Difficulty, seed?: number): void;
@@ -116,8 +131,16 @@ interface GameStore {
   input(digit: number): void;
   erase(): void;
   undo(): void;
+  /**
+   * Akıllı ipucu (Faz 6): ilk basışta ilgili hücreleri vurgular ve tekniği açıklar; ikinci
+   * basışta rakamı yerleştirir. İpucu hakkı yalnızca yerleştirmede düşer.
+   */
   hint(rng?: Rng): void;
+  /** Açık ipucu açıklamasını kapatır. */
+  dismissHint(): void;
   toggleNoteMode(): void;
+  /** Tüm boş hücrelere geçerli adayları yazar; oyunu "yardımlı" işaretler (Bölüm 4.5). */
+  autoNotes(): void;
   /** Oyun ekranı görünürken süreyi başlatır (duraklatılmışsa başlatmaz). */
   startClock(): void;
   /** Ekrandan çıkarken süreyi durdurur; duraklatma perdesi göstermez. */
@@ -150,7 +173,19 @@ const freshState = (game: GameState) => ({
   paused: false,
   history: [] as HistoryEntry[],
   runningSince: null,
+  hintInfo: null,
+  newRecord: false,
 });
+
+/** Yanlış rakamları silinmiş tablo: mantık yalnızca doğru bilgiden çalışır. */
+const correctValues = (g: GameState) => g.values.map((v, i) => (v === g.solution[i] ? v : 0));
+
+/** Oyuncunun yaptığı bir hamle var mı (dokunulmamış oyun yarım bırakılmış sayılmaz). */
+const hasProgress = (g: GameState) =>
+  g.mistakes > 0 ||
+  g.hintsUsed > 0 ||
+  g.notes.some((m) => m !== 0) ||
+  g.values.some((v, i) => v !== g.puzzle[i]);
 
 export const useGameStore = create<GameStore>()((set, get) => {
   /**
@@ -176,15 +211,30 @@ export const useGameStore = create<GameStore>()((set, get) => {
       next.status = 'lost';
 
     if (next.status !== 'playing') {
-      set({
-        ...also,
-        game: foldTime(next, get().runningSince, Date.now()),
-        history,
-        runningSince: null,
-      });
+      const done = foldTime(next, get().runningSince, Date.now());
+      // Sonuç istatistiğe bildirilir (Bölüm 7, 12). Günlük bulmaca istatistiği Faz 7'de.
+      const { newRecord } =
+        done.mode === 'normal' ? useStatsStore.getState().record(done) : { newRecord: false };
+      set({ ...also, game: done, history, runningSince: null, hintInfo: null, newRecord });
     } else {
-      set({ ...also, game: next, history });
+      set({ ...also, game: next, history, hintInfo: null });
     }
+  };
+
+  /** İpucu rakamını yerleştirir; seçim ve tablo tek güncellemede değişir (tek titreşim). */
+  const placeHint = (g: GameState, cell: CellIndex, d: number) => {
+    const values = g.values.slice();
+    const notes = g.notes.slice();
+    values[cell] = d;
+    notes[cell] = 0;
+    clearPeerNotes(notes, cell, d);
+    commit(
+      g,
+      values,
+      notes,
+      { hintsLeft: g.hintsLeft - 1, hintsUsed: g.hintsUsed + 1 },
+      { selected: cell },
+    );
   };
 
   const canPlay = () => {
@@ -199,8 +249,15 @@ export const useGameStore = create<GameStore>()((set, get) => {
     paused: false,
     history: [],
     runningSince: null,
+    hintInfo: null,
+    newRecord: false,
 
     newGame(difficulty, seed) {
+      // Yarım bırakılıp silinen oyun kayıp sayılır (Bölüm 12).
+      const old = get().game;
+      if (old && old.mode === 'normal' && old.status === 'playing' && hasProgress(old)) {
+        useStatsStore.getState().recordAbandoned(foldTime(old, get().runningSince, Date.now()));
+      }
       const symmetric = useSettingsStore.getState().symmetricPuzzles;
       const { puzzle, solution } =
         seed === undefined
@@ -247,7 +304,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     select(i) {
-      set({ selected: i });
+      set({ selected: i, hintInfo: null });
     },
 
     moveSelection(dir) {
@@ -258,7 +315,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       if (dir === 'down') r = Math.min(8, r + 1);
       if (dir === 'left') c = Math.max(0, c - 1);
       if (dir === 'right') c = Math.min(8, c + 1);
-      set({ selected: r * 9 + c });
+      set({ selected: r * 9 + c, hintInfo: null });
     },
 
     input(digit) {
@@ -315,13 +372,33 @@ export const useGameStore = create<GameStore>()((set, get) => {
       set({
         game: { ...g, values: last.values, notes: last.notes },
         history: history.slice(0, -1),
+        hintInfo: null,
       });
     },
 
     hint(rng = Math.random) {
       const g = canPlay();
       if (!g || g.hintsLeft <= 0) return;
-      // Seçili hücre boş/yanlışsa onu, değilse rastgele bir boş hücreyi doldur (Bölüm 4.7).
+      const { hintInfo } = get();
+
+      // İkinci basış: açıklanan rakamı yerleştir (hak burada düşer).
+      if (hintInfo) {
+        placeHint(g, hintInfo.cell, hintInfo.digit);
+        return;
+      }
+
+      // İlk basış: bir sonraki mantıklı yerleştirmeyi bul ve açıkla. Notlar kullanılır; ama
+      // oyuncunun notlarında doğru rakam eksikse mantık yanlış sonuç vermesin diye eklenir.
+      const notes = g.notes.map((m, i) => (m ? m | noteBit(g.solution[i]) : 0));
+      const chain = nextPlacement(correctValues(g), notes);
+      if (chain) {
+        const info = describeHint(chain);
+        set({ hintInfo: info, selected: info.cell, noteMode: false });
+        return;
+      }
+
+      // Mantık bir yerleştirme bulamazsa (beklenmez): eski davranış — seçili boş/yanlış hücreyi,
+      // yoksa rastgele bir boş hücreyi doldur (Bölüm 4.7).
       const sel = get().selected;
       let target: number | null = sel !== null && !isLocked(g, sel) ? sel : null;
       if (target === null) {
@@ -330,24 +407,28 @@ export const useGameStore = create<GameStore>()((set, get) => {
         if (pool.length === 0) return;
         target = pool[Math.floor(rng() * pool.length)];
       }
-      const d = g.solution[target];
-      const values = g.values.slice();
-      const notes = g.notes.slice();
-      values[target] = d;
-      notes[target] = 0;
-      clearPeerNotes(notes, target, d);
-      // Seçim ve tablo tek güncellemede değişir (tek titreşim).
-      commit(
-        g,
-        values,
-        notes,
-        { hintsLeft: g.hintsLeft - 1, hintsUsed: g.hintsUsed + 1 },
-        { selected: target },
-      );
+      placeHint(g, target, g.solution[target]);
+    },
+
+    dismissHint() {
+      if (get().hintInfo) set({ hintInfo: null });
+    },
+
+    autoNotes() {
+      const g = canPlay();
+      if (!g) return;
+      const known = correctValues(g);
+      const notes = g.values.map((v, i) => {
+        if (v !== 0) return 0;
+        let mask = 0x3fe;
+        for (const p of PEERS[i]) if (known[p]) mask &= ~noteBit(known[p]);
+        return mask;
+      });
+      commit(g, g.values.slice(), notes, { assisted: true });
     },
 
     toggleNoteMode() {
-      set({ noteMode: !get().noteMode });
+      set({ noteMode: !get().noteMode, hintInfo: null });
     },
 
     startClock() {
@@ -365,7 +446,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
     pause() {
       const { game, runningSince, paused } = get();
       if (!game || game.status !== 'playing' || paused) return;
-      set({ game: foldTime(game, runningSince, Date.now()), runningSince: null, paused: true });
+      set({
+        game: foldTime(game, runningSince, Date.now()),
+        runningSince: null,
+        paused: true,
+        hintInfo: null,
+      });
     },
 
     resume() {

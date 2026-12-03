@@ -25,6 +25,7 @@ describe('settingsStore', () => {
       highlightSameDigits: true,
       highlightPeers: true,
       autoRemoveNotes: true,
+      autoNotes: false,
       hideCompletedDigits: true,
       showTimer: true,
       haptics: true,

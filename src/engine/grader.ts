@@ -545,3 +545,39 @@ export function solvableFrom(from: LogicState, clues: CellDigit[], maxLevel: num
   runToFixpoint(s, maxLevel);
   return !s.values.includes(0) && !stuck(s);
 }
+
+/** Akıllı ipucu: bir sonraki yerleştirmeye götüren mantık zinciri. */
+export interface HintChain {
+  /** Yerleştirmeden önce gereken eleme adımları (boş olabilir). */
+  eliminations: Step[];
+  /** Yerleştirmeyi yapan adım (tek aday / gizli tek). */
+  placement: Step;
+}
+
+/** Zincirde en fazla bu kadar eleme adımı izlenir (pratikte birkaç adım yeter). */
+const MAX_CHAIN = 50;
+
+/**
+ * Mevcut tablo (+ notlar) için bir sonraki rakam yerleştirmesine kadar olan adımları döner.
+ * Eleme teknikleri (ör. pointing, X-Wing) tek başına rakam yerleştirmez; ipucu her zaman
+ * bir yerleştirmeyle bitsin diye elemeler uygulanıp ilk yerleştirmeye kadar devam edilir.
+ * Girdi koşulları nextStep ile aynıdır.
+ */
+export function nextPlacement(values: number[], candidates?: number[]): HintChain | null {
+  const cand = initialCandidates(values);
+  if (candidates) {
+    for (let i = 0; i < 81; i++) {
+      if (cand[i] && candidates[i] & ALL) cand[i] &= candidates[i];
+    }
+  }
+  const s: State = { values: values.slice(), cand, pos: null };
+  const eliminations: Step[] = [];
+  while (eliminations.length <= MAX_CHAIN && !stuck(s) && s.values.includes(0)) {
+    const step = findStep(s);
+    if (!step) return null;
+    if (step.placements.length) return { eliminations, placement: step };
+    eliminations.push(step);
+    apply(s, step);
+  }
+  return null;
+}

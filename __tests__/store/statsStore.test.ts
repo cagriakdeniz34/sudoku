@@ -1,0 +1,171 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { KEYS } from '../../src/storage/persist';
+import { useGameStore, type GameState } from '../../src/store/gameStore';
+import { DEFAULT_SETTINGS, useSettingsStore } from '../../src/store/settingsStore';
+import {
+  applyResult,
+  averageTime,
+  emptyStats,
+  parseStats,
+  useStatsStore,
+  winRate,
+} from '../../src/store/statsStore';
+
+const store = () => useGameStore.getState();
+const stats = () => useStatsStore.getState().stats;
+const game = (): GameState => store().game!;
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+/** Oyunu baştan sona doğru doldurarak kazanır. */
+function winCurrent() {
+  for (const i of game().puzzle.flatMap((v, k) => (v === 0 ? [k] : []))) {
+    store().select(i);
+    store().input(game().solution[i]);
+  }
+}
+
+/** Aynı hücreye farklı yanlış rakamlar girerek kaybeder. */
+function loseCurrent() {
+  const i = game().puzzle.indexOf(0);
+  store().select(i);
+  for (let k = 1; k <= 3; k++) store().input(((game().solution[i] + k - 1) % 9) + 1);
+}
+
+const fake = (over: Partial<GameState>): GameState =>
+  ({
+    difficulty: 'orta',
+    status: 'won',
+    elapsedMs: 100_000,
+    mistakes: 0,
+    assisted: false,
+    ...over,
+  }) as GameState;
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  useSettingsStore.setState({ ...DEFAULT_SETTINGS, hydrated: true });
+  useStatsStore.setState({ stats: emptyStats(), hydrated: true });
+  useGameStore.setState({ game: null, runningSince: null, paused: false, history: [] });
+});
+
+describe('applyResult (Bölüm 12)', () => {
+  it('kazanma: oynanan, kazanılan, süre, hatasız, seri', () => {
+    let s = emptyStats().orta;
+    s = applyResult(s, fake({ elapsedMs: 120_000 })).next;
+    s = applyResult(s, fake({ elapsedMs: 80_000, mistakes: 2 })).next;
+    expect(s).toMatchObject({
+      played: 2,
+      won: 2,
+      bestTimeMs: 80_000,
+      totalTimeMs: 200_000,
+      noMistakeWins: 1,
+      currentStreak: 2,
+      bestStreak: 2,
+    });
+    expect(averageTime(s)).toBe(100_000);
+    expect(winRate(s)).toBe(100);
+  });
+
+  it('kayıp seriyi sıfırlar, en iyi seri korunur', () => {
+    let s = emptyStats().orta;
+    for (let k = 0; k < 3; k++) s = applyResult(s, fake({})).next;
+    s = applyResult(s, fake({ status: 'lost' })).next;
+    s = applyResult(s, fake({})).next;
+    expect(s.currentStreak).toBe(1);
+    expect(s.bestStreak).toBe(3);
+    expect(winRate(s)).toBe(80);
+  });
+
+  it('yardımlı oyun oynanan/kazanılan sayılır ama en iyi süreye girmez', () => {
+    let s = emptyStats().orta;
+    s = applyResult(s, fake({ elapsedMs: 300_000 })).next;
+    const r = applyResult(s, fake({ elapsedMs: 10_000, assisted: true }));
+    expect(r.newRecord).toBe(false);
+    expect(r.next.bestTimeMs).toBe(300_000);
+    expect(r.next.won).toBe(2);
+  });
+
+  it('yeni rekor: önceki en iyi süre kırılınca (ilk kazanma rekor rozeti vermez)', () => {
+    let r = applyResult(emptyStats().orta, fake({ elapsedMs: 200_000 }));
+    expect(r.newRecord).toBe(false);
+    r = applyResult(r.next, fake({ elapsedMs: 250_000 }));
+    expect(r.newRecord).toBe(false);
+    r = applyResult(r.next, fake({ elapsedMs: 150_000 }));
+    expect(r.newRecord).toBe(true);
+  });
+
+  it('boş istatistikte oran ve ortalama yok', () => {
+    expect(winRate(emptyStats().kolay)).toBeNull();
+    expect(averageTime(emptyStats().kolay)).toBeNull();
+  });
+});
+
+describe('oyunla bağlantı', () => {
+  it('kazanma ve kaybetme istatistiğe işlenir; ikinci kayıt olmaz', () => {
+    store().newGame('kolay', 11);
+    winCurrent();
+    expect(game().status).toBe('won');
+    store().undo(); // biten oyunda etkisiz; yeniden kayıt yapmamalı
+    expect(stats().kolay).toMatchObject({ played: 1, won: 1, currentStreak: 1 });
+
+    store().newGame('kolay', 12);
+    loseCurrent();
+    expect(game().status).toBe('lost');
+    expect(stats().kolay).toMatchObject({ played: 2, won: 1, currentStreak: 0, bestStreak: 1 });
+  });
+
+  it('daha hızlı kazanma yeni rekor rozetini açar', () => {
+    useStatsStore.setState({
+      stats: { ...emptyStats(), kolay: { ...emptyStats().kolay, bestTimeMs: 10 ** 9, won: 1 } },
+    });
+    store().newGame('kolay', 13);
+    winCurrent();
+    expect(store().newRecord).toBe(true);
+    store().newGame('kolay', 14);
+    expect(store().newRecord).toBe(false);
+  });
+
+  it('hamle yapılmış oyun yarım bırakılınca kayıp sayılır; dokunulmamış oyun sayılmaz', () => {
+    store().newGame('zor', 21);
+    store().newGame('zor', 22); // dokunulmamış: sayılmaz
+    expect(stats().zor.played).toBe(0);
+
+    const i = game().puzzle.indexOf(0);
+    store().select(i);
+    store().toggleNoteMode();
+    store().input(5);
+    store().newGame('zor', 23);
+    expect(stats().zor).toMatchObject({ played: 1, won: 0, currentStreak: 0 });
+  });
+});
+
+describe('kalıcılık ve sıfırlama', () => {
+  it('kaydedilir, yeniden yüklenir; bozuk veri çökertmez', async () => {
+    store().newGame('kolay', 31);
+    winCurrent();
+    await flush();
+    const saved = JSON.parse((await AsyncStorage.getItem(KEYS.stats))!);
+    expect(saved.kolay.won).toBe(1);
+
+    useStatsStore.setState({ stats: emptyStats(), hydrated: false });
+    await useStatsStore.getState().load();
+    expect(stats().kolay.won).toBe(1);
+
+    await AsyncStorage.setItem(KEYS.stats, '{bozuk');
+    await useStatsStore.getState().load();
+    expect(stats()).toEqual(emptyStats());
+    expect(parseStats({ kolay: { played: -3, bestTimeMs: 'x' } }).kolay).toEqual(
+      emptyStats().kolay,
+    );
+  });
+
+  it('sıfırla tüm istatistikleri temizler', async () => {
+    store().newGame('kolay', 41);
+    winCurrent();
+    useStatsStore.getState().reset();
+    await flush();
+    expect(stats()).toEqual(emptyStats());
+    expect(JSON.parse((await AsyncStorage.getItem(KEYS.stats))!)).toEqual(emptyStats());
+  });
+});

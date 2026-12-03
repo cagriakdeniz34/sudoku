@@ -71,7 +71,13 @@ function Tool({
   );
 }
 
-export function Toolbar({ colors }: { colors: Palette }) {
+interface ToolbarProps {
+  colors: Palette;
+  /** Ayarlarda "Otomatik not" açıksa beşinci düğme gösterilir (Bölüm 4.5). */
+  showAutoNotes?: boolean;
+}
+
+export function Toolbar({ colors, showAutoNotes = false }: ToolbarProps) {
   const undo = useGameStore((s) => s.undo);
   const erase = useGameStore((s) => s.erase);
   const toggleNoteMode = useGameStore((s) => s.toggleNoteMode);
@@ -80,6 +86,7 @@ export function Toolbar({ colors }: { colors: Palette }) {
   const hint = useGameStore((s) => s.hint);
   const hintsLeft = useGameStore((s) => s.game?.hintsLeft ?? 0);
   const paused = useGameStore((s) => s.paused);
+  const autoNotes = useGameStore((s) => s.autoNotes);
 
   return (
     <View style={styles.row}>
@@ -101,6 +108,16 @@ export function Toolbar({ colors }: { colors: Palette }) {
         colors={colors}
         accessibilityHint={`${hintsLeft} ipucu hakkı`}
       />
+      {showAutoNotes ? (
+        <Tool
+          icon="✎✎"
+          label="Oto not"
+          onPress={autoNotes}
+          disabled={paused}
+          colors={colors}
+          accessibilityHint="Tüm boş hücrelere adayları yazar; oyun yardımlı sayılır"
+        />
+      ) : null}
     </View>
   );
 }

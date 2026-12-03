@@ -41,6 +41,7 @@ export function Board({
   const game = useGameStore((s) => s.game);
   const selected = useGameStore((s) => s.selected);
   const select = useGameStore((s) => s.select);
+  const hintInfo = useGameStore((s) => s.hintInfo);
 
   const { radius, borderOuter, borderBox } = themeStyle;
   const cellSize = (size - borderOuter * 2 - THIN * 6 - borderBox * 2) / 9;
@@ -49,9 +50,14 @@ export function Board({
     if (!game) return [];
     const sel = selected;
     const selValue = sel !== null ? game.values[sel] : 0;
+    // İpucu açıkken yalnızca desen hücreleri ve hedef hücre vurgulanır ki desen net görünsün.
+    const hintCells = hintInfo ? new Set(hintInfo.cells) : null;
     return game.values.map((value, i) => {
       let highlight: Highlight = 'none';
-      if (sel !== null) {
+      if (hintCells) {
+        if (i === sel) highlight = 'selected';
+        else if (hintCells.has(i)) highlight = 'hint';
+      } else if (sel !== null) {
         if (i === sel) highlight = 'selected';
         else if (highlightSameDigits && selValue !== 0 && value === selValue) highlight = 'same';
         else if (highlightPeers && (R(i) === R(sel) || C(i) === C(sel) || B(i) === B(sel)))
@@ -65,7 +71,7 @@ export function Board({
         highlight,
       };
     });
-  }, [game, selected, highlightPeers, highlightSameDigits, showErrors]);
+  }, [game, selected, hintInfo, highlightPeers, highlightSameDigits, showErrors]);
 
   const onPress = useCallback((i: number) => select(i), [select]);
 

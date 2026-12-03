@@ -147,42 +147,67 @@ describe('kazanma ve kaybetme', () => {
   });
 });
 
-describe('ipucu', () => {
-  it('seçili boş hücreye doğru rakamı yazar, hakkı düşer, notları temizler', () => {
-    const i = empties()[0];
-    store().select(i);
+describe('akıllı ipucu (Faz 6)', () => {
+  /** İki basışlı ipucu: ilk basış açıklar, ikinci yerleştirir. */
+  const fullHint = () => {
     store().hint();
-    expect(game().values[i]).toBe(game().solution[i]);
+    store().hint();
+  };
+
+  it('ilk basış açıklar ve hedefi seçer; tablo ve hak değişmez', () => {
+    const before = game();
+    store().hint();
+    const info = store().hintInfo!;
+    expect(info).not.toBeNull();
+    expect(info.text.length).toBeGreaterThan(10);
+    expect(store().selected).toBe(info.cell);
+    expect(info.digit).toBe(game().solution[info.cell]);
+    expect(game()).toBe(before);
+    expect(game().hintsLeft).toBe(HINTS.orta);
+  });
+
+  it('ikinci basış rakamı yerleştirir, hak yalnızca burada düşer', () => {
+    store().hint();
+    const { cell, digit } = store().hintInfo!;
+    store().hint();
+    expect(game().values[cell]).toBe(digit);
     expect(game().hintsLeft).toBe(HINTS.orta - 1);
     expect(game().hintsUsed).toBe(1);
+    expect(store().hintInfo).toBeNull();
   });
 
-  it('seçili hücredeki yanlış rakamı düzeltir', () => {
-    const i = empties()[0];
-    store().select(i);
-    store().input(wrongDigit(i));
+  it('başka bir hücre seçmek veya kapatmak ipucunu iptal eder (hak düşmez)', () => {
     store().hint();
-    expect(game().values[i]).toBe(game().solution[i]);
+    store().select(empties()[1]);
+    expect(store().hintInfo).toBeNull();
+    store().hint();
+    store().dismissHint();
+    expect(store().hintInfo).toBeNull();
+    expect(game().hintsLeft).toBe(HINTS.orta);
   });
 
-  it('seçim kilitliyse rastgele bir boş hücreyi doldurur ve onu seçer', () => {
-    const given = game().puzzle.findIndex((v) => v !== 0);
-    store().select(given);
-    store().hint(() => 0);
-    const target = empties()[0];
-    expect(store().selected).toBe(target);
-    expect(game().values[target]).toBe(game().solution[target]);
+  it('yanlış rakamlar ve eksik notlar mantığı yanıltmaz', () => {
+    // Her boş hücreye yanlış bir not koy (doğru rakam yok) ve bir hücreye yanlış rakam yaz.
+    const list = empties();
+    store().toggleNoteMode();
+    for (const i of list.slice(1)) {
+      store().select(i);
+      store().input(wrongDigit(i));
+    }
+    store().toggleNoteMode();
+    store().select(list[0]);
+    store().input(wrongDigit(list[0]));
+    store().hint();
+    const { cell, digit } = store().hintInfo!;
+    expect(digit).toBe(game().solution[cell]);
   });
 
   it('hak bitince çalışmaz; geri alma hakkı geri vermez', () => {
-    for (let k = 0; k < HINTS.orta; k++) {
-      store().select(null);
-      store().hint();
-    }
+    for (let k = 0; k < HINTS.orta; k++) fullHint();
     expect(game().hintsLeft).toBe(0);
     const values = game().values;
-    store().select(null);
     store().hint();
+    expect(store().hintInfo).toBeNull();
     expect(game().values).toBe(values);
     store().undo();
     expect(game().hintsLeft).toBe(0);
@@ -191,9 +216,27 @@ describe('ipucu', () => {
 
   it('son hücreyi ipucuyla doldurmak oyunu kazandırır', () => {
     const last = fillAllButOne();
-    store().select(last);
+    store().hint();
+    expect(store().hintInfo!.cell).toBe(last);
     store().hint();
     expect(game().status).toBe('won');
+  });
+});
+
+describe('otomatik not', () => {
+  it('boş hücrelere geçerli adayları yazar ve oyunu yardımlı işaretler; doğru rakam hep adaydır', () => {
+    const i = empties()[0];
+    store().select(i);
+    store().input(wrongDigit(i)); // yanlış rakam aday hesabını bozmamalı
+    store().autoNotes();
+    const g = game();
+    expect(g.assisted).toBe(true);
+    for (let k = 0; k < 81; k++) {
+      if (g.values[k] === 0) expect(g.notes[k] & (1 << g.solution[k])).not.toBe(0);
+      else expect(g.notes[k]).toBe(0);
+    }
+    store().undo();
+    expect(game().assisted).toBe(true); // geri almak yardımlı bayrağını kaldırmaz
   });
 });
 
