@@ -6,3 +6,4 @@ export * from './grader';
 export * from './version';
 export * from './seeded';
 export * from './puzzleCode';
+export * from './analysis';

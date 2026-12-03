@@ -14,6 +14,7 @@ import { View } from 'react-native';
 import { useGameStore } from '../src/store/gameStore';
 import { loadPregen } from '../src/store/pregen';
 import { useSettingsStore } from '../src/store/settingsStore';
+import { useSkillStore } from '../src/store/skillStore';
 import { useStatsStore } from '../src/store/statsStore';
 import { useColors } from '../src/theme/colors';
 import { IS_WEB, WEB_MAX_WIDTH } from '../src/utils/platform';
@@ -29,15 +30,18 @@ export default function RootLayout() {
   });
   const settingsLoaded = useSettingsStore((s) => s.hydrated);
   const statsLoaded = useStatsStore((s) => s.hydrated);
+  const skillsLoaded = useSkillStore((s) => s.hydrated);
   const [gameLoaded, setGameLoaded] = useState(false);
   const colors = useColors();
-  const ready = (fontsLoaded || !!fontError) && settingsLoaded && statsLoaded && gameLoaded;
+  const ready =
+    (fontsLoaded || !!fontError) && settingsLoaded && statsLoaded && skillsLoaded && gameLoaded;
 
   useEffect(() => {
     void useSettingsStore.getState().load();
     void loadPregen();
     // İstatistikler oyun oynanmadan önce yüklenir ki sonuçlar kayıtlı verinin üstüne yazılsın.
     void useStatsStore.getState().load();
+    void useSkillStore.getState().load();
     // Kayıtlı oyun yüklenmeden menü çizilmez ki "Devam et" sonradan belirmesin.
     void useGameStore
       .getState()

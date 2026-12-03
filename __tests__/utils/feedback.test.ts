@@ -28,6 +28,7 @@ function gameWith(blank: number[], over: Partial<GameState> = {}): GameState {
     status: 'playing',
     assisted: false,
     startedAt: 0,
+    moves: [],
     ...over,
   };
 }

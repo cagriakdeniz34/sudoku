@@ -52,6 +52,10 @@ değil, **çözmek için gereken mantık tekniklerine** göre belirlenir.
   arkadaş oyunu, hile denetimi bilerek yok.
 - **Haftalık turnuva:** Her hafta herkes için aynı Zor bulmaca; istediğin kadar dene, en iyi
   sonucun saklanır ve paylaşılabilir. İstatistiklerde düello ve turnuva geçmişi.
+- **Oyun sonu analizi:** Sonuç sayfasında bulmacanın gerektirdiği teknikler, zamana göre ilerleme
+  grafiği (takıldığın yer işaretli) ve oyununa göre 2–3 cümlelik yorum.
+- **Yetenek profili:** Her biten oyun, teknik başına başarı oranını ve ortalama süreyi günceller;
+  İstatistikler → Teknikler sekmesi zayıf tekniğini gösterir.
 - **Not modu**, otomatik notlar, geri alma (300 hamle), silgi.
 - **Hata sınırı** (3, 5 veya yok) ve hataları gösterme seçeneği.
 - **İstatistikler:** Zorluk başına oynanan/kazanılan oyun, en iyi ve ortalama süre, seriler.
@@ -194,6 +198,10 @@ Turkish.
   it is a game between friends.
 - **Weekly tournament:** The same Hard puzzle for everyone each week; unlimited attempts, best
   result kept and shareable. Duel and tournament history in the statistics.
+- **Post-game analysis:** The result sheet lists the techniques the puzzle needed, a progress
+  chart over time (with your longest stall marked) and 2–3 sentences about your game.
+- **Skill profile:** Every finished game updates per-technique success rate and average time; the
+  Statistics → Techniques tab shows your weakest technique.
 - **Notes mode**, auto-notes, undo (300 moves), eraser.
 - **Mistake limit** (3, 5 or none) and an option to show mistakes.
 - **Statistics:** games played/won, best and average times, streaks per difficulty.

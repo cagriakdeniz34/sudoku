@@ -690,6 +690,7 @@ Prototipteki görünüm temel alınır: **kobalt mavisi zemin, beyaz tahta, gün
 | `sudoku:v1:daily:<tarih>` | Süren günlük oyun (yalnızca bugünkü; eskileri açılışta silinir) |
 | `sudoku:v1:code` | Süren kodlu / düello oyunu (Faz 9) |
 | `sudoku:v1:weekly` | Bu haftanın süren turnuva denemesi (geçen haftanınki açılışta silinir; Faz 9) |
+| `sudoku:v1:skills` | Teknik başına yetenek profili (Faz 10) |
 
 - Okuma hatası veya bozuk veri → varsayılanlara dön, uygulama çökmesin.
 - Şema değişirse `v2` anahtarlarına geçilip taşıma (migration) fonksiyonu yazılır.

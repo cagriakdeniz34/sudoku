@@ -29,6 +29,7 @@ import { WEEKLY_DIFFICULTY, isWeekKey, isoWeekKey, weeklySeed } from '../utils/w
 import { takeDaily } from './dailyCache';
 import { generateNow, takePuzzle } from './pregen';
 import { takeSeeded } from './seededCache';
+import { useSkillStore } from './skillStore';
 import { DEFAULT_SETTINGS, effectiveMistakeLimit, useSettingsStore } from './settingsStore';
 import { useStatsStore } from './statsStore';
 
@@ -68,6 +69,58 @@ export interface GameState {
   status: 'playing' | 'won' | 'lost';
   assisted: boolean;
   startedAt: number;
+  /** Faz 10.1: hamle kaydı (analiz ve yetenek profili için; en fazla MAX_MOVES). */
+  moves: Move[];
+}
+
+/**
+ * Faz 10.1 — bir hamle. `t` oyun süresidir (ms; duraklatma hariç). `geri` hamlesinde `cell`
+ * değeri değişen hücredir (yalnızca notlar değiştiyse -1), `digit` geri alma sonrası değer,
+ * `correct` geri alma sonrası hücrede doğru rakam olup olmadığıdır.
+ */
+export interface Move {
+  t: number;
+  cell: number;
+  kind: 'yaz' | 'not' | 'sil' | 'ipucu' | 'geri';
+  digit?: number;
+  correct?: boolean;
+}
+
+export const MAX_MOVES = 400;
+const MOVE_KINDS: Move['kind'][] = ['yaz', 'not', 'sil', 'ipucu', 'geri'];
+
+/**
+ * Hamleyi ekler. Sınır dolunca önce en eski not hamlesi atılır (notlar ilerlemeyi
+ * etkilemez); not yoksa en eski hamle.
+ */
+export function pushMove(moves: Move[], move: Move): Move[] {
+  const next = [...moves, move];
+  if (next.length > MAX_MOVES) {
+    const k = next.findIndex((m) => m.kind === 'not');
+    next.splice(k >= 0 ? k : 0, 1);
+  }
+  return next;
+}
+
+/** Kayıttaki hamleleri doğrular; bozuk girdiler atılır (eski kayıtlarda alan yok: boş dizi). */
+export function parseMoves(raw: unknown): Move[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Move[] = [];
+  for (const m of raw) {
+    if (!m || typeof m !== 'object') continue;
+    const o = m as Record<string, unknown>;
+    const t = o.t;
+    const cell = o.cell;
+    if (typeof t !== 'number' || !Number.isFinite(t) || t < 0) continue;
+    if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < -1 || cell > 80) continue;
+    if (!MOVE_KINDS.includes(o.kind as Move['kind'])) continue;
+    const move: Move = { t, cell, kind: o.kind as Move['kind'] };
+    if (typeof o.digit === 'number' && Number.isInteger(o.digit) && o.digit >= 0 && o.digit <= 9)
+      move.digit = o.digit;
+    if (typeof o.correct === 'boolean') move.correct = o.correct;
+    out.push(move);
+  }
+  return out.slice(-MAX_MOVES);
 }
 
 export interface HistoryEntry {
@@ -169,7 +222,7 @@ export function parseGame(raw: unknown): GameState | null {
   // Kodlu oyunun kodu şart; diğerlerinde kod yoksa/tutarsızsa oyun kodsuz devam eder.
   if (g.mode === 'code' && !hasCode) return null;
   const { seed: _seed, code: _code, duel: _duel, ...rest } = g as GameState;
-  const out: GameState = { ...rest, assisted: !!g.assisted };
+  const out: GameState = { ...rest, assisted: !!g.assisted, moves: parseMoves(g.moves) };
   if (hasCode) Object.assign(out, { seed: g.seed, code: g.code });
   const duel = g.mode === 'code' ? parseOpponent(g.duel) : undefined;
   if (duel) out.duel = duel;
@@ -299,6 +352,7 @@ function newState(
     status: 'playing',
     assisted: false,
     startedAt: Date.now(),
+    moves: [],
     ...fields,
   };
 }
@@ -332,16 +386,22 @@ export const useGameStore = create<GameStore>()((set, get) => {
    * kazanma/kaybetme kontrolü yapar. Oyun biterse işleyen süre o an elapsedMs'e eklenir
    * ki kaydedilmemiş saniyeler kaybolmasın.
    */
+  /** Şu anki oyun süresi (ms): hamle kaydının zaman damgası. */
+  const now = (g: GameState) =>
+    Math.round(liveElapsed({ game: g, runningSince: get().runningSince }));
+
   const commit = (
     g: GameState,
     values: number[],
     notes: number[],
     extra: Partial<GameState>,
     also: { selected?: CellIndex } = {},
+    move?: Omit<Move, 't'>,
   ) => {
     const history = [...get().history, { values: g.values, notes: g.notes }];
     if (history.length > MAX_HISTORY) history.shift();
-    const next: GameState = { ...g, ...extra, values, notes };
+    const moves = move ? pushMove(g.moves, { t: now(g), ...move }) : g.moves;
+    const next: GameState = { ...g, ...extra, values, notes, moves };
     // Sınır yalnızca yeni bir hata yapıldığında denetlenir; ayar oyun ortasında düşürülse bile
     // not girmek gibi zararsız bir hamle oyunu bitirmez.
     const limit = effectiveMistakeLimit(useSettingsStore.getState());
@@ -360,6 +420,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
       else if (done.mode === 'daily') stats.recordDaily(done);
       else if (done.mode === 'weekly') stats.recordWeekly(done);
       else if (done.duel) stats.recordDuel(done);
+      // Faz 10.4: her biten oyun (kodlu/günlük dahil) yetenek profilini günceller.
+      useSkillStore.getState().recordGame(done);
       set({ ...also, game: done, history, runningSince: null, hintInfo: null, newRecord });
     } else {
       set({ ...also, game: next, history, hintInfo: null });
@@ -379,6 +441,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       notes,
       { hintsLeft: g.hintsLeft - 1, hintsUsed: g.hintsUsed + 1 },
       { selected: cell },
+      { kind: 'ipucu', cell, digit: d, correct: d === g.solution[cell] },
     );
   };
 
@@ -524,6 +587,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
           status: 'playing',
           assisted: false,
           startedAt: Date.now(),
+          moves: [],
         }),
       );
     },
@@ -559,7 +623,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         } else {
           notes[i] ^= noteBit(digit);
         }
-        commit(g, values, notes, {});
+        commit(g, values, notes, {}, {}, { kind: 'not', cell: i, digit });
         return;
       }
 
@@ -568,11 +632,13 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const notes = g.notes.slice();
       values[i] = digit;
       notes[i] = 0;
-      if (digit === g.solution[i]) {
+      const correct = digit === g.solution[i];
+      const move = { kind: 'yaz' as const, cell: i, digit, correct };
+      if (correct) {
         clearPeerNotes(notes, i, digit);
-        commit(g, values, notes, {});
+        commit(g, values, notes, {}, {}, move);
       } else {
-        commit(g, values, notes, { mistakes: g.mistakes + 1 });
+        commit(g, values, notes, { mistakes: g.mistakes + 1 }, {}, move);
       }
     },
 
@@ -585,7 +651,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const notes = g.notes.slice();
       values[i] = 0;
       notes[i] = 0;
-      commit(g, values, notes, {});
+      commit(g, values, notes, {}, {}, { kind: 'sil', cell: i });
     },
 
     undo() {
@@ -593,9 +659,18 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const { history } = get();
       if (!g || history.length === 0) return;
       const last = history[history.length - 1];
+      // Hamle kaydı: değeri değişen hücre (her hamle en fazla bir hücrenin değerini değiştirir).
+      const cell = last.values.findIndex((v, k) => v !== g.values[k]);
+      const digit = cell >= 0 ? last.values[cell] : undefined;
+      const moves = pushMove(g.moves, {
+        t: now(g),
+        kind: 'geri',
+        cell,
+        ...(cell >= 0 ? { digit, correct: digit !== 0 && digit === g.solution[cell] } : {}),
+      });
       // Hata ve ipucu sayaçları geri alınmaz.
       set({
-        game: { ...g, values: last.values, notes: last.notes },
+        game: { ...g, values: last.values, notes: last.notes, moves },
         history: history.slice(0, -1),
         hintInfo: null,
       });

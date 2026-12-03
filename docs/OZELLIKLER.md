@@ -151,7 +151,17 @@ Kazanılan (ve kaybedilen) oyunun sonuç sayfasında **"Analiz"** bölümü:
 - **Zayıf teknik:** En az 5 kez görülmüş teknikler arasında hata oranı ve süre puanı en kötü olan. Veri azsa "henüz yeterli veri yok".
 - İstatistikler ekranına **"Teknikler"** sekmesi: Her teknik için küçük çubuk (başarı yüzdesi) ve ortalama süre. Zayıf teknik vurgulu, yanında "Alıştır" düğmesi (Faz 11'de akademiye gider; o zamana kadar gizli).
 
-### 10.5 Kabul kriterleri
+### 10.5 Uygulama notları
+
+- **Grafik paketsiz:** `react-native-svg` kurulumu bu oturumda yapılamadı (paket kurma izni verilmedi). Basamaklı çizgi grafik düz `View` parçalarıyla çiziliyor (`src/utils/progressChart.ts` geometriyi hesaplar, `src/components/ProgressChart.tsx` çizer). Görünüm aynı; istenirse sonra `react-native-svg`'ye geçilebilir.
+- **Hamle kaydı** (`src/store/gameStore.ts`): `t` canlı oyun süresidir (duraklatma hariç). `geri` hamlesinde `cell` değeri değişen hücredir (yalnızca notlar değiştiyse `-1`), `digit`/`correct` geri alma sonrası hâli gösterir. 400 sınırında önce en eski not hamlesi atılır. "Bu bulmacayı tekrar dene" kaydı sıfırlar.
+- **Hücre tekniği** (`src/engine/analysis.ts`): `placedBy` hücreyi yerleştiren adımın tekniği, `cellTechnique` bir önceki yerleştirmeden bu yana gereken en zor teknik (önündeki X-Wing elemesi tek adayı açtıysa hücre X-Wing sayılır). Grader temel adımlarda önce tek adayı seçtiği için çiplerde "Tek aday" çoğunlukta görünür.
+- **İçgörüler** (`src/utils/insights.ts`): öncelik sırası temiz çözüm → takılma → hatalar → ipuçları → en zor adımı kendin bulma → kaybedilen oyunun zor kısmı; iki cümleye tamamlanmazsa genel akış cümlesi eklenir. Temel teknikte takılma "gözden kaçtı" diye anlatılır ("gerektiriyordu" yanıltıcı olurdu). Takılma cümlesi için duraksama en az 20 sn ve ortalama aralığın iki katı olmalı.
+- **Profil**: başta boş olup oyuncunun uğraştığı (çözdüğü, ipucu aldığı veya hata yaptığı) her hücre bir kez sayılır. Başarı = ipucusuz ve hatasız hücrelerin payı. Süre = o hücreden önceki bekleme; ipucuyla gelen hücreler ortalamaya girmez. Zayıf teknik puanı = (hata+ipucu)/görülen + 0,25 × (süre / tüm tekniklerin ortalaması, en fazla 3); en az 5 kez görülen en az iki teknik yoksa "Henüz yeterli veri yok". İstatistikleri sıfırlamak profili de siler.
+- **Süre:** Analiz (grader çözümü) en kötü uzman bulmacada ~1 ms; dilimlemeye gerek kalmadı. Testte 50 ms sınırı denetleniyor. Sonuç aynı bulmaca için önbellekte tutulur.
+- Faz 10 öncesinden kalan (hamle kaydı boş) oyunlar analiz bölümü göstermez ve profile girmez.
+
+### 10.6 Kabul kriterleri
 
 - [ ] Hamle kaydı kayıt/yükleme ve geri almayla tutarlı.
 - [ ] Rapor bir dakikadan kısa ve uzun oyunlarda anlamlı; içgörü metinleri doğal Türkçe.

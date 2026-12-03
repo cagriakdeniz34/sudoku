@@ -59,3 +59,35 @@ için aynı anda https://cagriakdeniz34.github.io/sudoku/ adresini bilgisayarda 
       rakip, iki süre, sonuç), haftalık turnuva geçmişi.
 - [ ] Kodlu, düello ve haftalık oyunlar Kolay/Orta/Zor/Uzman sekmelerindeki sayılara girmiyor.
 - [ ] Küçük ekranlı telefonda ana menüdeki dört düğme ve alt satırdaki üç simge taşmadan sığıyor.
+
+## Faz 10 — Oyun sonu analizi ve yetenek profili
+
+### Hamle kaydı (10.1)
+- [ ] Bir oyunu yarıda bırak, uygulamayı tamamen kapatıp aç, devam et ve bitir: analiz grafiği
+      baştan başlıyor (kapatmadan önceki yerleştirmeler de grafikte).
+- [ ] Oyun sırasında birkaç kez geri al: grafik geri alınan hücrede bir basamak aşağı inip
+      tekrar çıkıyor, uygulama yavaşlamıyor.
+- [ ] Duraklat, 1 dakika bekle, devam et: grafikteki toplam süre ekrandaki süreyle aynı, bekleme
+      süresi grafiğe girmemiş.
+
+### Analiz raporu (10.3)
+- [ ] Bir Kolay bulmacayı hızlıca çöz: sonuç sayfasında "Analiz" bölümü, "Tek aday ×…" çipi,
+      grafik ve 2 cümle. Sayfa açılırken takılma yok.
+- [ ] Bir Zor bulmacayı çöz, ortasında 1 dakikadan fazla dur: grafikte o bölge gölgeli, alt
+      satırda "En uzun duraksama a:bb–c:dd", cümlelerde "En çok … arasında takıldın".
+- [ ] Hata yapıp ipucu kullanarak çöz: hatalar ve ipuçlarıyla ilgili cümle çıkıyor.
+- [ ] Oyunu kaybet (3 hata): analiz yine görünüyor.
+- [ ] Küçük ekranda sonuç sayfası kayıyor; "Düelloya davet et" ve "Ana menü" düğmeleri hep
+      görünür kalıyor.
+- [ ] Cümleler doğal Türkçe mi, kesin konuşmuyor mu ("büyük ihtimalle", "çoğunlukla")?
+- [ ] TalkBack/VoiceOver grafiği tek bir açıklama olarak okuyor ("İlerleme grafiği: … hücreden …").
+- [ ] Koyu tema ve diğer renk temalarında çipler, grafik çizgisi ve gölge okunaklı.
+
+### Yetenek profili (10.4)
+- [ ] İlk oyundan sonra İstatistikler → Teknikler: tekniklerin çubukları ve süreleri görünüyor;
+      "Zayıf teknik" kartında "Henüz yeterli veri yok".
+- [ ] Birkaç Zor/Uzman oyundan sonra zayıf teknik vurgulu (⚠️ ve arka plan) görünüyor.
+- [ ] Kodlu, günlük ve haftalık oyunlar da profile işleniyor (oyun sonrası hücre sayıları artıyor).
+- [ ] Sekme satırında altı sekme (Kolay … Teknikler) küçük ekranda taşmadan sığıyor.
+- [ ] "İstatistikleri sıfırla" profili de siliyor.
+- [ ] "Alıştır" düğmesi henüz görünmüyor (Faz 11'de gelecek).

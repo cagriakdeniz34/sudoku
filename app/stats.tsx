@@ -13,7 +13,15 @@ import {
   winRate,
   type Stats,
 } from '../src/store/statsStore';
+import {
+  ALL_TECHNIQUES,
+  MIN_SEEN,
+  successRate,
+  useSkillStore,
+  weakTechnique,
+} from '../src/store/skillStore';
 import { OUTCOME_TEXT, resultLine } from '../src/utils/duel';
+import { TECHNIQUE_NAMES } from '../src/utils/hintText';
 import { localDateKey } from '../src/utils/daily';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
@@ -41,11 +49,97 @@ function Tile({ label, value }: { label: string; value: string }) {
   );
 }
 
-type Tab = Difficulty | 'duello';
+type Tab = Difficulty | 'duello' | 'teknik';
 const TABS: { id: Tab; label: string }[] = [
   ...STAT_DIFFICULTIES.map((d) => ({ id: d as Tab, label: DIFFICULTY_LABELS[d] })),
   { id: 'duello', label: 'Düellolar' },
+  { id: 'teknik', label: 'Teknikler' },
 ];
+
+/**
+ * Faz 10.4 — teknik başına başarı yüzdesi ve ortalama süre; zayıf teknik vurgulu.
+ * "Alıştır" düğmesi Faz 11'de (akademi) eklenecek; o zamana kadar gizli.
+ */
+function TechniquesPanel() {
+  const colors = useColors();
+  const { radius } = useThemeStyle();
+  const skills = useSkillStore((s) => s.skills);
+  const weak = weakTechnique(skills);
+  const seen = ALL_TECHNIQUES.filter((t) => skills[t]);
+  const card = [styles.daily, { backgroundColor: colors.board, borderRadius: radius }];
+  return (
+    <>
+      <View style={card}>
+        <Text accessibilityRole="header" style={[styles.dailyTitle, { color: colors.ink }]}>
+          Zayıf teknik
+        </Text>
+        <Text style={[styles.dailyText, { color: colors.note }]}>
+          {weak
+            ? `${TECHNIQUE_NAMES[weak]}: hata, ipucu ve süre birlikte bakıldığında en çok zorlandığın teknik.`
+            : `Henüz yeterli veri yok. Teknikler en az ${MIN_SEEN} kez görüldükçe burada karşılaştırılır.`}
+        </Text>
+      </View>
+
+      <View style={card}>
+        <Text accessibilityRole="header" style={[styles.dailyTitle, { color: colors.ink }]}>
+          Teknikler
+        </Text>
+        {seen.length === 0 ? (
+          <Text style={[styles.dailyText, { color: colors.note }]}>
+            Bir oyun bitirince burada her tekniğin başarı oranı görünür.
+          </Text>
+        ) : (
+          seen.map((t) => {
+            const k = skills[t]!;
+            const rate = successRate(k);
+            const isWeak = t === weak;
+            const time = k.sureSayi ? formatTime(k.ortSure) : '—';
+            return (
+              <View
+                key={t}
+                accessible
+                accessibilityLabel={`${TECHNIQUE_NAMES[t]}: yüzde ${rate} başarı, ortalama ${time}, ${k.gorulen} hücre${isWeak ? ', zayıf teknik' : ''}`}
+                style={[
+                  styles.listRow,
+                  { borderColor: colors.line },
+                  isWeak && { backgroundColor: colors.peer, paddingHorizontal: 8, borderRadius: 8 },
+                ]}
+              >
+                <View style={styles.listHead}>
+                  <Text style={[styles.listTitle, { color: colors.ink }]}>
+                    {isWeak ? '⚠️ ' : ''}
+                    {TECHNIQUE_NAMES[t]}
+                  </Text>
+                  <Text style={[styles.dailyText, { color: colors.note }]}>
+                    %{rate} · {time}
+                  </Text>
+                </View>
+                <View style={[styles.bar, { backgroundColor: colors.bgShadow }]}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      {
+                        width: `${rate}%`,
+                        backgroundColor: colors.user,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.small, { color: colors.note }]}>{k.gorulen} hücre</Text>
+              </View>
+            );
+          })
+        )}
+      </View>
+
+      <Text style={[styles.footnote, { color: colors.onBg }]}>
+        Başarı: ipucusuz ve hatasız çözülen hücrelerin payı. Süre: o hücreyi yerleştirmeden önceki
+        ortalama bekleme. Hangi hücrenin hangi tekniği gerektirdiği yaklaşık hesaplanır; bulmacanın
+        başka bir sırayla çözülmesi mümkündür.
+      </Text>
+    </>
+  );
+}
 
 /** Faz 9.7 — düello geçmişi ve haftalık turnuva sonuçları. */
 function DuelsPanel({ stats }: { stats: Stats }) {
@@ -137,7 +231,7 @@ export default function StatsScreen() {
   const stats = useStatsStore((s) => s.stats);
   const reset = useStatsStore((s) => s.reset);
   const [tab, setTab] = useState<Tab>('kolay');
-  const s = stats[tab === 'duello' ? 'kolay' : tab];
+  const s = stats[tab === 'duello' || tab === 'teknik' ? 'kolay' : tab];
   const rate = winRate(s);
   const avg = averageTime(s);
   const dash = '—';
@@ -157,10 +251,13 @@ export default function StatsScreen() {
     confirmAction({
       title: 'İstatistikleri sıfırla',
       message:
-        'Tüm zorluklardaki istatistikler, günlük seri, düello geçmişi ve haftalık sonuçlar silinecek.',
+        'Tüm zorluklardaki istatistikler, günlük seri, düello geçmişi, haftalık sonuçlar ve teknik profili silinecek.',
       confirmText: 'Sıfırla',
       destructive: true,
-      onConfirm: reset,
+      onConfirm: () => {
+        reset();
+        useSkillStore.getState().reset();
+      },
     });
 
   return (
@@ -212,6 +309,8 @@ export default function StatsScreen() {
       >
         {tab === 'duello' ? (
           <DuelsPanel stats={stats} />
+        ) : tab === 'teknik' ? (
+          <TechniquesPanel />
         ) : (
           <View style={styles.grid}>
             {tiles.map(([label, value]) => (
@@ -275,4 +374,7 @@ const styles = StyleSheet.create({
   daily: { padding: 16, gap: 4 },
   dailyTitle: { fontFamily: fonts.black, fontSize: 16 },
   dailyText: { fontFamily: fonts.bold, fontSize: 14 },
+  small: { fontFamily: fonts.bold, fontSize: 12 },
+  bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 4 },
 });

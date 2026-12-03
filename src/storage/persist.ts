@@ -10,6 +10,8 @@ export const KEYS = {
   code: 'sudoku:v1:code',
   /** Bu haftanın süren turnuva denemesi (Faz 9.6). */
   weekly: 'sudoku:v1:weekly',
+  /** Teknik başına yetenek profili (Faz 10.4). */
+  skills: 'sudoku:v1:skills',
 } as const;
 
 const DAILY_PREFIX = 'sudoku:v1:daily:';

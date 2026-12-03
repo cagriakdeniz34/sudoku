@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useGameStore, type GameState } from '../store/gameStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -18,6 +18,7 @@ import {
 import { formatTime } from '../utils/format';
 import { SHARE_TOAST, shareText } from '../utils/share';
 import { useToast } from '../utils/useToast';
+import { AnalysisSection } from './AnalysisSection';
 import { BottomSheet } from './BottomSheet';
 import { NamePrompt } from './NamePrompt';
 import { SheetButton } from './SheetButton';
@@ -89,6 +90,7 @@ export function ResultSheet({ mistakeLimit, onNewGame, onRetry, onMenu }: Props)
   const setNickname = useSettingsStore((s) => s.setNickname);
   const [asking, setAsking] = useState<ShareKind | null>(null);
   const [toast, showToast] = useToast();
+  const { height } = useWindowDimensions();
 
   const status = game?.status;
   const visible = status === 'won' || status === 'lost';
@@ -148,54 +150,61 @@ export function ResultSheet({ mistakeLimit, onNewGame, onRetry, onMenu }: Props)
         <NamePrompt initial={nickname} onDone={onName} />
       ) : (
         <>
-          <View accessibilityLiveRegion="polite" style={styles.header}>
-            <Text
-              style={[
-                styles.title,
-                { color: won && outcome !== 'kaybettin' ? colors.user : colors.error },
-              ]}
-            >
-              {title}
-            </Text>
-            <Text style={[styles.subtitle, { color: colors.note }]}>{subtitle}</Text>
-          </View>
-          {won && newRecord ? (
-            <View style={[styles.record, { backgroundColor: colors.selected }]}>
-              <Text style={[styles.recordText, { color: colors.selectedInk }]}>
-                🏆 Yeni kişisel rekor!
+          <ScrollView
+            style={{ maxHeight: Math.max(240, height * 0.82 - 260) }}
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+          >
+            <View accessibilityLiveRegion="polite" style={styles.header}>
+              <Text
+                style={[
+                  styles.title,
+                  { color: won && outcome !== 'kaybettin' ? colors.user : colors.error },
+                ]}
+              >
+                {title}
               </Text>
+              <Text style={[styles.subtitle, { color: colors.note }]}>{subtitle}</Text>
             </View>
-          ) : null}
-          {won && game?.assisted && mode === 'normal' ? (
-            <Text style={[styles.assisted, { color: colors.note }]}>
-              Otomatik not kullanıldığı için bu oyun rekora girmez.
-            </Text>
-          ) : null}
-          {game && duel ? (
-            <DuelCard game={game} name={nickname} colors={colors} />
-          ) : (
-            <View style={[styles.stats, { backgroundColor: colors.peer }]}>
-              {rows.map(([label, value]) => (
-                <View
-                  key={label}
-                  style={styles.stat}
-                  accessible
-                  accessibilityLabel={`${label} ${value}`}
-                >
-                  <Text style={[styles.statValue, { color: colors.ink }]}>{value}</Text>
-                  <Text style={[styles.statLabel, { color: colors.note }]}>{label}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-          {mode === 'weekly' ? (
-            <Text style={[styles.assisted, { color: colors.note }]}>
-              {weekly?.best
-                ? `Bu haftaki en iyin: ${resultLine(weekly.best)} · ${weekly.attempts} deneme`
-                : `Henüz çözülmüş deneme yok · ${weekly?.attempts ?? 0} deneme`}
-              {'\n'}Hafta boyunca istediğin kadar deneyebilirsin.
-            </Text>
-          ) : null}
+            {won && newRecord ? (
+              <View style={[styles.record, { backgroundColor: colors.selected }]}>
+                <Text style={[styles.recordText, { color: colors.selectedInk }]}>
+                  🏆 Yeni kişisel rekor!
+                </Text>
+              </View>
+            ) : null}
+            {won && game?.assisted && mode === 'normal' ? (
+              <Text style={[styles.assisted, { color: colors.note }]}>
+                Otomatik not kullanıldığı için bu oyun rekora girmez.
+              </Text>
+            ) : null}
+            {game && duel ? (
+              <DuelCard game={game} name={nickname} colors={colors} />
+            ) : (
+              <View style={[styles.stats, { backgroundColor: colors.peer }]}>
+                {rows.map(([label, value]) => (
+                  <View
+                    key={label}
+                    style={styles.stat}
+                    accessible
+                    accessibilityLabel={`${label} ${value}`}
+                  >
+                    <Text style={[styles.statValue, { color: colors.ink }]}>{value}</Text>
+                    <Text style={[styles.statLabel, { color: colors.note }]}>{label}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            {mode === 'weekly' ? (
+              <Text style={[styles.assisted, { color: colors.note }]}>
+                {weekly?.best
+                  ? `Bu haftaki en iyin: ${resultLine(weekly.best)} · ${weekly.attempts} deneme`
+                  : `Henüz çözülmüş deneme yok · ${weekly?.attempts ?? 0} deneme`}
+                {'\n'}Hafta boyunca istediğin kadar deneyebilirsin.
+              </Text>
+            ) : null}
+            {game ? <AnalysisSection game={game} colors={colors} /> : null}
+          </ScrollView>
           {toast ? (
             <Text accessibilityLiveRegion="polite" style={[styles.toast, { color: colors.user }]}>
               {toast}
@@ -248,6 +257,7 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.black, fontSize: 22, fontVariant: ['tabular-nums'] },
   statLabel: { fontFamily: fonts.bold, fontSize: 13 },
   buttons: { gap: 10 },
+  scroll: { gap: 16 },
   record: { alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14 },
   recordText: { fontFamily: fonts.black, fontSize: 15 },
   assisted: { fontFamily: fonts.bold, fontSize: 13, textAlign: 'center' },
