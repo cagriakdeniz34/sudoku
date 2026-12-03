@@ -1,5 +1,5 @@
 import { PEERS } from './constants';
-import { Rng, shuffle } from './rng';
+import { type Rng, shuffle } from './rng';
 
 /** Hücre i için komşularla çakışmayan adaylar. */
 export function candidates(g: number[], i: number): number[] {
@@ -54,21 +54,92 @@ export function fillRandom(g: number[], rng: Rng): boolean {
 
 /** Çözüm sayısını `limit`e kadar sayar. Tabloyu değiştirmez (yerinde geri alır). */
 export function countSolutions(g: number[], limit = 2): number {
-  return isConsistent(g) ? count(g, limit) : 0;
+  if (!isConsistent(g)) return 0;
+  // Bölüm 5.4 notu: satır/sütun/kutu bit maskeleriyle sayım (üretimdeki en sıcak döngü).
+  const rows = new Int32Array(9);
+  const cols = new Int32Array(9);
+  const boxes = new Int32Array(9);
+  const empty: number[] = [];
+  for (let i = 0; i < 81; i++) {
+    const v = g[i];
+    if (v) {
+      const m = 1 << v;
+      rows[ROW_OF[i]] |= m;
+      cols[COL_OF[i]] |= m;
+      boxes[BOX_OF[i]] |= m;
+    } else {
+      empty.push(i);
+    }
+  }
+  return countMasks(g, empty, empty.length, rows, cols, boxes, limit);
 }
 
-function count(g: number[], limit: number): number {
-  const { i, c } = pickCell(g);
-  if (i === -1) return 1;
-  if (i === -2) return 0;
+const ROW_OF = Array.from({ length: 81 }, (_, i) => (i / 9) | 0);
+const COL_OF = Array.from({ length: 81 }, (_, i) => i % 9);
+const BOX_OF = Array.from(
+  { length: 81 },
+  (_, i) => ((ROW_OF[i] / 3) | 0) * 3 + ((COL_OF[i] / 3) | 0),
+);
+const FULL = 0x3fe;
+
+function bitCount(m: number): number {
   let n = 0;
-  for (const d of c) {
+  while (m) {
+    m &= m - 1;
+    n++;
+  }
+  return n;
+}
+
+/** `empty[0..n)` boş hücreler; MRV ile seçilen hücre sona taşınarak işlenir. */
+function countMasks(
+  g: number[],
+  empty: number[],
+  n: number,
+  rows: Int32Array,
+  cols: Int32Array,
+  boxes: Int32Array,
+  limit: number,
+): number {
+  if (n === 0) return 1;
+  let bestK = -1;
+  let bestMask = 0;
+  let bestCount = 10;
+  for (let k = 0; k < n; k++) {
+    const i = empty[k];
+    const mask = FULL & ~(rows[ROW_OF[i]] | cols[COL_OF[i]] | boxes[BOX_OF[i]]);
+    const c = bitCount(mask);
+    if (c === 0) return 0;
+    if (c < bestCount) {
+      bestCount = c;
+      bestK = k;
+      bestMask = mask;
+      if (c === 1) break;
+    }
+  }
+  const i = empty[bestK];
+  empty[bestK] = empty[n - 1];
+  empty[n - 1] = i;
+  const r = ROW_OF[i];
+  const c = COL_OF[i];
+  const b = BOX_OF[i];
+  let total = 0;
+  for (let d = 1; d <= 9 && total < limit; d++) {
+    const m = 1 << d;
+    if (!(bestMask & m)) continue;
     g[i] = d;
-    n += count(g, limit - n);
-    if (n >= limit) break;
+    rows[r] |= m;
+    cols[c] |= m;
+    boxes[b] |= m;
+    total += countMasks(g, empty, n - 1, rows, cols, boxes, limit - total);
+    rows[r] &= ~m;
+    cols[c] &= ~m;
+    boxes[b] &= ~m;
   }
   g[i] = 0;
-  return n;
+  empty[n - 1] = empty[bestK];
+  empty[bestK] = i;
+  return total;
 }
 
 /** Bulmacanın (ilk bulunan) çözümünü döner; çözüm yoksa null. Girdiyi değiştirmez. */

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,19 +7,15 @@ import { BottomSheet } from '../src/components/BottomSheet';
 import { SheetButton } from '../src/components/SheetButton';
 import type { Difficulty } from '../src/engine';
 import { useGameStore } from '../src/store/gameStore';
+import { schedulePregen } from '../src/store/pregen';
+import { useSettingsStore } from '../src/store/settingsStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts, givenFont, userFont } from '../src/theme/typography';
 import { DIFFICULTY_LABELS, formatTime } from '../src/utils/format';
 
 const SHEET_CLOSE_MS = 350;
 
-/** Uzman, grader'la birlikte Faz 5'te açılır. */
-const DIFFICULTIES: { id: Difficulty; available: boolean }[] = [
-  { id: 'kolay', available: true },
-  { id: 'orta', available: true },
-  { id: 'zor', available: true },
-  { id: 'uzman', available: false },
-];
+const DIFFICULTIES: Difficulty[] = ['kolay', 'orta', 'zor', 'uzman'];
 
 interface MenuButtonProps {
   label: string;
@@ -155,6 +151,10 @@ export default function HomeScreen() {
   const saved = useGameStore((s) => (s.game?.status === 'playing' ? s.game : null));
   const newGame = useGameStore((s) => s.newGame);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const symmetric = useSettingsStore((s) => s.symmetricPuzzles);
+
+  // Bölüm 5.7: menü açılınca her zorluk için bir bulmaca arka planda hazırlanır.
+  useEffect(() => schedulePregen(symmetric), [symmetric]);
 
   const start = (d: Difficulty) => {
     newGame(d);
@@ -214,23 +214,9 @@ export default function HomeScreen() {
           Zorluk seç
         </Text>
         <View style={styles.sheetButtons}>
-          {DIFFICULTIES.map(({ id, available }) =>
-            available ? (
-              <SheetButton key={id} label={DIFFICULTY_LABELS[id]} onPress={() => choose(id)} />
-            ) : (
-              <View
-                key={id}
-                accessible
-                accessibilityLabel={`${DIFFICULTY_LABELS[id]}, yakında`}
-                accessibilityState={{ disabled: true }}
-                style={[styles.soon, { backgroundColor: colors.peer }]}
-              >
-                <Text style={[styles.soonText, { color: colors.note }]}>
-                  {DIFFICULTY_LABELS[id]} · yakında
-                </Text>
-              </View>
-            ),
-          )}
+          {DIFFICULTIES.map((id) => (
+            <SheetButton key={id} label={DIFFICULTY_LABELS[id]} onPress={() => choose(id)} />
+          ))}
         </View>
         <SheetButton label="Vazgeç" variant="secondary" onPress={() => setPickerOpen(false)} />
       </BottomSheet>
@@ -263,11 +249,4 @@ const styles = StyleSheet.create({
   iconLabel: { fontFamily: fonts.bold, fontSize: 13, marginTop: 2 },
   sheetTitle: { fontFamily: fonts.black, fontSize: 22, textAlign: 'center' },
   sheetButtons: { gap: 10 },
-  soon: {
-    minHeight: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-  },
-  soonText: { fontFamily: fonts.black, fontSize: 17 },
 });

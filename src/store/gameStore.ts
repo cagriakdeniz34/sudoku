@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { C, PEERS, R, generate, mulberry32, type Difficulty, type Rng } from '../engine';
 import { KEYS, loadJSON, removeKey, saveJSON } from '../storage/persist';
+import { takePuzzle } from './pregen';
 import { DEFAULT_SETTINGS, effectiveMistakeLimit, useSettingsStore } from './settingsStore';
 
 export type CellIndex = number; // 0..80
@@ -59,10 +60,6 @@ function makeId(): string {
   return `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
 }
 
-function newSeed(): number {
-  return (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
-}
-
 const isBoard = (v: unknown, max: number): v is number[] =>
   Array.isArray(v) && v.length === 81 && v.every((x) => Number.isInteger(x) && x >= 0 && x <= max);
 
@@ -111,6 +108,7 @@ interface GameStore {
   /** Süre işliyorsa bu dilimin başladığı an (epoch ms); durmuşsa null. Kaydedilmez. */
   runningSince: number | null;
 
+  /** seed verilirse bulmaca o tohumdan üretilir; yoksa önceden üretim önbelleğinden alınır. */
   newGame(difficulty: Difficulty, seed?: number): void;
   restartSame(): void;
   select(i: CellIndex | null): void;
@@ -202,9 +200,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
     history: [],
     runningSince: null,
 
-    newGame(difficulty, seed = newSeed()) {
+    newGame(difficulty, seed) {
       const symmetric = useSettingsStore.getState().symmetricPuzzles;
-      const { puzzle, solution } = generate(difficulty, mulberry32(seed), { symmetric });
+      const { puzzle, solution } =
+        seed === undefined
+          ? takePuzzle(difficulty, symmetric)
+          : generate(difficulty, mulberry32(seed), { symmetric });
       set(
         freshState({
           id: makeId(),

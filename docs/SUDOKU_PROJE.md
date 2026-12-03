@@ -343,6 +343,8 @@ export function solve(puzzle: number[]): number[] | null {
 ```
 
 > **İyileştirme (opsiyonel, Faz 7):** Aday hesaplamayı her seferinde PEERS üzerinden yapmak yerine satır/sütun/kutu bit maskeleri tutmak çözücüyü ~5–10 kat hızlandırır. Şu anki hız zaten yeterli.
+>
+> **Faz 5 notu:** `countSolutions` bit maskeli sayıma geçirildi (oymayı ~3 kat hızlandırdı; sonuçlar aynı). `fillRandom` ve `solve` belirlenimcilik için olduğu gibi kaldı.
 
 ### 5.5 Üretici (`generator.ts`)
 
@@ -352,6 +354,8 @@ export function solve(puzzle: number[]): number[] | null {
 3. Sırayla her hücreyi sil; `countSolutions(kopya, 2) !== 1` ise geri koy.
 4. Hedef ipucu sayısına inene kadar ya da tüm hücreler denenene kadar devam et.
 5. Ortaya çıkan bulmacayı **grader**dan geçir. İstenen zorlukla eşleşmiyorsa baştan üret (en fazla N deneme; sonra en yakın sonucu kabul et).
+
+> **Faz 5 notu — kolaylaştırma (easeDown):** Seviye 3 (zor) bulmaca rastgele oymada çok nadirdir (~%0,5). Bu yüzden istenenden zor çıkan bulmacaya çözümden (simetrik çift olarak) ipucu eklenir; bulmacayı istenenden kolaya düşüren ipucu atlanır. Zor için yalnızca bir adım atılır (ölçümde isabetlerin tamamı ilk adımda). Deneme sayısı N: kolay/orta 40, zor/uzman 120. Ölçüm (`npm run benchmark`): zor ort. ~150–200 ms, zorların ~%84'ü gerçekten zor, gerisi en yakın sonuç (orta); diğer seviyeler %100 eşleşir.
 
 **Simetri (opsiyonel, ayarlanabilir):** Hücre silerken 180° dönel simetriyle çift olarak sil (`i` ve `80 - i`). Bulmacalar daha "el yapımı" görünür.
 

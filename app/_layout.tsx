@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { useGameStore } from '../src/store/gameStore';
+import { loadPregen } from '../src/store/pregen';
 import { useSettingsStore } from '../src/store/settingsStore';
 import { useColors } from '../src/theme/colors';
 
@@ -30,6 +31,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     void useSettingsStore.getState().load();
+    void loadPregen();
     // Kayıtlı oyun yüklenmeden menü çizilmez ki "Devam et" sonradan belirmesin.
     void useGameStore
       .getState()
