@@ -8,8 +8,9 @@ import {
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
+import { useGameStore } from '../src/store/gameStore';
 import { useSettingsStore } from '../src/store/settingsStore';
 import { useColors } from '../src/theme/colors';
 
@@ -22,19 +23,25 @@ export default function RootLayout() {
     Nunito_800ExtraBold,
     Nunito_900Black,
   });
-  const hydrated = useSettingsStore((s) => s.hydrated);
+  const settingsLoaded = useSettingsStore((s) => s.hydrated);
+  const [gameLoaded, setGameLoaded] = useState(false);
   const colors = useColors();
-  const ready = (fontsLoaded || !!fontError) && hydrated;
+  const ready = (fontsLoaded || !!fontError) && settingsLoaded && gameLoaded;
 
   useEffect(() => {
     void useSettingsStore.getState().load();
+    // Kayıtlı oyun yüklenmeden menü çizilmez ki "Devam et" sonradan belirmesin.
+    void useGameStore
+      .getState()
+      .loadSaved()
+      .finally(() => setGameLoaded(true));
   }, []);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
-  // Fontlar ve ayarlar yüklenene kadar splash açık kalır; yanlış tema bir an bile görünmez.
+  // Fontlar, ayarlar ve kayıtlı oyun yüklenene kadar splash açık kalır; yanlış tema bir an bile görünmez.
   if (!ready) return null;
 
   return (

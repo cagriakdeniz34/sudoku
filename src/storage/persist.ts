@@ -25,3 +25,11 @@ export async function saveJSON(key: string, value: unknown): Promise<void> {
     // Yazma hatası oyunu bozmamalı; bir sonraki değişiklikte tekrar denenir.
   }
 }
+
+export async function removeKey(key: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(key);
+  } catch {
+    // Silme hatası önemsiz; bir sonraki kayıtta tekrar denenir.
+  }
+}

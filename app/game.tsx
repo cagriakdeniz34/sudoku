@@ -1,28 +1,50 @@
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Board, boardFootprint } from '../src/components/Board';
 import { GameHeader, HEADER_HEIGHT } from '../src/components/GameHeader';
 import { NumberPad, PAD_HEIGHT } from '../src/components/NumberPad';
+import { ResultSheet } from '../src/components/ResultSheet';
+import { SheetButton } from '../src/components/SheetButton';
 import { Toolbar, TOOLBAR_HEIGHT } from '../src/components/Toolbar';
-import { useGameStore } from '../src/store/gameStore';
+import { MISTAKE_LIMIT, flushSave, useGameStore } from '../src/store/gameStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
 
 const GAP = 14;
-// Faz 4'te ayarlardan gelecek (Bölüm 11).
-const MISTAKE_LIMIT = 3;
 
 export default function GameScreen() {
   const colors = useColors();
   const themeStyle = useThemeStyle();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const hasGame = useGameStore((s) => s.game !== null);
-  const won = useGameStore((s) => s.game?.status === 'won');
+  const gameId = useGameStore((s) => s.game?.id);
+  const paused = useGameStore((s) => s.paused);
+  const difficulty = useGameStore((s) => s.game?.difficulty);
 
-  const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // Süre yalnızca bu ekran odaktayken işler; yeni/sıfırlanan oyunda (id değişir) yeniden başlar.
+  useFocusEffect(
+    useCallback(() => {
+      if (!gameId) return;
+      useGameStore.getState().startClock();
+      return () => useGameStore.getState().stopClock();
+    }, [gameId]),
+  );
+
+  // Uygulama arka plana geçince oyun duraklar ve kayıt hemen yazılır (Bölüm 4.10).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') {
+        useGameStore.getState().pause();
+        void flushSave();
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  const goMenu = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   // Tahta: genişliğin ~%94'ü; kısa ekranlarda tuş takımına yer kalacak şekilde küçülür (Bölüm 8.2).
   const contentWidth = width - insets.left - insets.right;
@@ -32,7 +54,7 @@ export default function GameScreen() {
     Math.max(200, Math.min(contentWidth * 0.94, height - reserved - boardFootprint(0))),
   );
 
-  if (!hasGame) {
+  if (!gameId) {
     return (
       <View style={[styles.empty, { backgroundColor: colors.bg }]}>
         <Text style={[styles.message, { color: colors.onBg }]}>Aktif oyun yok.</Text>
@@ -61,28 +83,52 @@ export default function GameScreen() {
       ]}
     >
       <View style={{ width: boardSize }}>
-        <GameHeader colors={colors} mistakeLimit={MISTAKE_LIMIT} onBack={onBack} />
+        <GameHeader colors={colors} mistakeLimit={MISTAKE_LIMIT} onBack={goMenu} />
       </View>
       <View style={styles.boardArea}>
-        <Board size={boardSize} colors={colors} themeStyle={themeStyle} />
-        {won ? (
-          // Geçici: sonuç sayfası Faz 3'te gelecek.
-          <Text style={[styles.message, { color: colors.onBg }]}>
-            Tebrikler, bulmaca tamamlandı!
-          </Text>
-        ) : null}
+        {paused ? (
+          // Duraklatınca tahta gizlenir ki kopya çekilemesin (Bölüm 8.6).
+          <View
+            style={[
+              styles.pausedBoard,
+              {
+                width: boardSize,
+                height: boardFootprint(boardSize),
+                backgroundColor: colors.board,
+                borderRadius: themeStyle.radius,
+              },
+            ]}
+          >
+            <Text style={[styles.pausedTitle, { color: colors.ink }]}>Duraklatıldı</Text>
+            <View style={styles.resume}>
+              <SheetButton label="Devam et" onPress={() => useGameStore.getState().resume()} />
+            </View>
+          </View>
+        ) : (
+          <Board size={boardSize} colors={colors} themeStyle={themeStyle} />
+        )}
       </View>
       <View style={{ width: boardSize, gap: GAP }}>
         <Toolbar colors={colors} />
         <NumberPad width={boardSize} colors={colors} themeStyle={themeStyle} />
       </View>
+
+      <ResultSheet
+        mistakeLimit={MISTAKE_LIMIT}
+        onNewGame={() => difficulty && useGameStore.getState().newGame(difficulty)}
+        onRetry={() => useGameStore.getState().restartSame()}
+        onMenu={goMenu}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: 'center' },
-  boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  pausedBoard: { alignItems: 'center', justifyContent: 'center', gap: 20 },
+  pausedTitle: { fontFamily: fonts.black, fontSize: 26 },
+  resume: { width: '60%' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   message: { fontFamily: fonts.bold, fontSize: 16, textAlign: 'center' },
   button: { paddingHorizontal: 28, paddingVertical: 14, borderRadius: 12 },

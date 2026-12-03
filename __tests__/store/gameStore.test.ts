@@ -181,10 +181,4 @@ describe('diğer', () => {
     store().moveSelection('right');
     expect(store().selected).toBe(10);
   });
-
-  it('tick süreyi ekler', () => {
-    store().tick(5000);
-    store().tick(-10);
-    expect(game().elapsedMs).toBe(5000);
-  });
 });

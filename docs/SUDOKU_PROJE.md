@@ -544,6 +544,7 @@ interface GameStore {
   noteMode: boolean;
   paused: boolean;
   history: HistoryEntry[];      // en fazla 300 kayıt
+  runningSince: number | null;  // süre işliyorsa bu dilimin başladığı an (kaydedilmez)
 
   newGame(difficulty: Difficulty): void;
   startDaily(date: string): void;
@@ -556,9 +557,11 @@ interface GameStore {
   hint(): void;
   toggleNoteMode(): void;
   autoNotes(): void;
+  startClock(): void;           // oyun ekranı odaktayken
+  stopClock(): void;            // ekrandan çıkarken (perde göstermez)
   pause(): void;
   resume(): void;
-  tick(deltaMs: number): void;
+  tick(): void;                 // işleyen süreyi elapsedMs'e aktarır (5 sn'de bir)
 }
 ```
 
@@ -567,6 +570,7 @@ interface GameStore {
 - `undo` hata sayacını ve ipucu sayacını geri almaz (oyuncu hile yapamaz).
 - Her durum değişikliğinden sonra oyun **debounce'lu** (300 ms) olarak kaydedilir.
 - Kazanma/kaybetme kontrolü `input` ve `hint` içinde yapılır; sonuç `statsStore`'a bildirilir.
+- **Süre:** `elapsedMs` + (`runningSince` → şimdi). Oyun bittiğinde, duraklatıldığında veya ekrandan çıkıldığında işleyen dilim o an `elapsedMs`'e katlanır; böylece henüz kaydedilmemiş saniyeler kaybolmaz.
 - Seçim ve vurgulama hesapları bileşen içinde `useMemo` ile yapılır; store'da türetilmiş veri tutulmaz.
 
 **Hücre yeniden çizim optimizasyonu:** `Cell` bileşeni `React.memo` ile sarılır ve yalnızca kendi görsel durumu (değer, not, vurgu türü, hata) değişince yeniden çizilir. Board, her hücre için tek bir `visualState` nesnesi hesaplar.

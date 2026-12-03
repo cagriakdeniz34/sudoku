@@ -5,11 +5,6 @@ import { DEFAULT_SETTINGS, parseSettings, useSettingsStore } from '../../src/sto
 import { getPalette, resolveDark } from '../../src/theme/colors';
 import { THEMES } from '../../src/theme/palettes';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock fabrikası
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(async () => {

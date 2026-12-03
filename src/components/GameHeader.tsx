@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useGameStore } from '../store/gameStore';
+import { liveElapsed, useGameStore } from '../store/gameStore';
 import type { Palette } from '../theme/colors';
 import { fonts } from '../theme/typography';
 import { DIFFICULTY_LABELS, formatTime } from '../utils/format';
 
 export const HEADER_HEIGHT = 52;
-const FLUSH_MS = 5000;
+/** İşleyen süre bu aralıkla store'a aktarılır (ve dolayısıyla kaydedilir) — Bölüm 16. */
+const FLUSH_EVERY_S = 5;
 
 interface Props {
   colors: Palette;
@@ -16,46 +17,37 @@ interface Props {
 }
 
 /**
- * Süre store'a her saniye yazılmaz (Bölüm 16): yerel sayaçla çizilir,
- * 5 saniyede bir ve ekrandan çıkarken tick() ile store'a aktarılır.
+ * Süre store'da "kaydedilmiş süre + işlemeye başladığı an" olarak tutulur; burada yalnızca
+ * saniyede bir yeniden çizilir. Kazanma/kaybetme/duraklatma anında store süreyi kendisi
+ * katladığı için hiçbir saniye kaybolmaz.
  */
 function useLiveElapsed(): number {
-  const elapsedMs = useGameStore((s) => s.game?.elapsedMs ?? 0);
-  const running = useGameStore((s) => s.game?.status === 'playing' && !s.paused);
+  const game = useGameStore((s) => s.game);
+  const runningSince = useGameStore((s) => s.runningSince);
   const tick = useGameStore((s) => s.tick);
-  const [pending, setPending] = useState(0);
-  const pendingRef = useRef(0);
+  const [now, setNow] = useState(() => Date.now());
+  const running = runningSince !== null;
 
   useEffect(() => {
     if (!running) return;
-    let last = Date.now();
+    let seconds = 0;
     const id = setInterval(() => {
-      const now = Date.now();
-      pendingRef.current += now - last;
-      last = now;
-      if (pendingRef.current >= FLUSH_MS) {
-        const d = pendingRef.current;
-        pendingRef.current = 0;
-        tick(d);
-      }
-      setPending(pendingRef.current);
+      setNow(Date.now());
+      if (++seconds % FLUSH_EVERY_S === 0) tick();
     }, 1000);
-    return () => {
-      clearInterval(id);
-      pendingRef.current += Date.now() - last;
-      const d = pendingRef.current;
-      pendingRef.current = 0;
-      setPending(0);
-      tick(d);
-    };
+    return () => clearInterval(id);
   }, [running, tick]);
 
-  return elapsedMs + pending;
+  return liveElapsed({ game, runningSince }, Math.max(now, runningSince ?? 0));
 }
 
 export function GameHeader({ colors, mistakeLimit, onBack }: Props) {
   const difficulty = useGameStore((s) => s.game?.difficulty);
   const mistakes = useGameStore((s) => s.game?.mistakes ?? 0);
+  const playing = useGameStore((s) => s.game?.status === 'playing');
+  const paused = useGameStore((s) => s.paused);
+  const pause = useGameStore((s) => s.pause);
+  const resume = useGameStore((s) => s.resume);
   const elapsed = useLiveElapsed();
   const text = { color: colors.onBg };
 
@@ -86,15 +78,16 @@ export function GameHeader({ colors, mistakeLimit, onBack }: Props) {
       >
         {formatTime(elapsed)}
       </Text>
-      {/* Duraklatma Faz 3'te etkinleşecek. */}
       <Pressable
-        disabled
+        onPress={paused ? resume : pause}
+        disabled={!playing}
+        hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel="Duraklat"
-        accessibilityState={{ disabled: true }}
-        style={[styles.iconButton, { opacity: 0.45 }]}
+        accessibilityLabel={paused ? 'Devam et' : 'Duraklat'}
+        accessibilityState={{ disabled: !playing }}
+        style={[styles.iconButton, { opacity: playing ? 1 : 0.45 }]}
       >
-        <Text style={[styles.pause, text]}>II</Text>
+        <Text style={[styles.pause, text]}>{paused ? '▶' : 'II'}</Text>
       </Pressable>
     </View>
   );

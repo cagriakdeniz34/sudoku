@@ -77,11 +77,13 @@ export function Toolbar({ colors }: { colors: Palette }) {
   const toggleNoteMode = useGameStore((s) => s.toggleNoteMode);
   const noteMode = useGameStore((s) => s.noteMode);
   const canUndo = useGameStore((s) => s.history.length > 0);
+  const hint = useGameStore((s) => s.hint);
   const hintsLeft = useGameStore((s) => s.game?.hintsLeft ?? 0);
+  const paused = useGameStore((s) => s.paused);
 
   return (
     <View style={styles.row}>
-      <Tool icon="↶" label="Geri al" onPress={undo} disabled={!canUndo} colors={colors} />
+      <Tool icon="↶" label="Geri al" onPress={undo} disabled={!canUndo || paused} colors={colors} />
       <Tool icon="⌫" label="Sil" onPress={erase} colors={colors} />
       <Tool
         icon="✎"
@@ -90,11 +92,11 @@ export function Toolbar({ colors }: { colors: Palette }) {
         active={noteMode}
         colors={colors}
       />
-      {/* İpucu Faz 3'te etkinleşecek. */}
       <Tool
         icon="💡"
         label="İpucu"
-        disabled
+        onPress={() => hint()}
+        disabled={hintsLeft <= 0 || paused}
         badge={hintsLeft}
         colors={colors}
         accessibilityHint={`${hintsLeft} ipucu hakkı`}

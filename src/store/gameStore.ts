@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
-import { C, PEERS, R, generate, mulberry32, type Difficulty } from '../engine';
+import { C, PEERS, R, generate, mulberry32, type Difficulty, type Rng } from '../engine';
+import { KEYS, loadJSON, removeKey, saveJSON } from '../storage/persist';
 
 export type CellIndex = number; // 0..80
 
@@ -31,7 +32,10 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
 
 /** Bölüm 4.8 — zorluğa göre ipucu hakkı. */
 export const HINTS: Record<Difficulty, number> = { kolay: 3, orta: 3, zor: 2, uzman: 1 };
+/** Bölüm 4.9 — Faz 4'te ayarlardan (3 / 5 / yok) gelecek. */
+export const MISTAKE_LIMIT = 3;
 export const MAX_HISTORY = 300;
+export const SAVE_DEBOUNCE_MS = 300;
 
 export const noteBit = (d: number): number => 1 << d;
 export const hasNote = (mask: number, d: number): boolean => (mask & noteBit(d)) !== 0;
@@ -58,33 +62,114 @@ function newSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
 }
 
+const isBoard = (v: unknown, max: number): v is number[] =>
+  Array.isArray(v) && v.length === 81 && v.every((x) => Number.isInteger(x) && x >= 0 && x <= max);
+
+/** Kayıtlı oyunu doğrular; bozuksa null (Bölüm 10: uygulama çökmesin). */
+export function parseGame(raw: unknown): GameState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const g = raw as Partial<GameState>;
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (
+    typeof g.id !== 'string' ||
+    (g.mode !== 'normal' && g.mode !== 'daily') ||
+    !g.difficulty ||
+    !(g.difficulty in HINTS) ||
+    !isBoard(g.puzzle, 9) ||
+    !isBoard(g.solution, 9) ||
+    !isBoard(g.values, 9) ||
+    !isBoard(g.notes, 0x3fe) ||
+    g.status !== 'playing' ||
+    !num(g.mistakes) ||
+    !num(g.hintsLeft) ||
+    !num(g.hintsUsed) ||
+    !num(g.elapsedMs) ||
+    !num(g.startedAt)
+  ) {
+    return null;
+  }
+  if (g.solution.some((v) => v === 0)) return null;
+  return { ...(g as GameState), assisted: !!g.assisted };
+}
+
+/** Görüntülenecek süre: kaydedilmiş süre + şu an işleyen dilim. */
+export function liveElapsed(
+  s: { game: GameState | null; runningSince: number | null },
+  now = Date.now(),
+): number {
+  if (!s.game) return 0;
+  return s.game.elapsedMs + (s.runningSince !== null ? Math.max(0, now - s.runningSince) : 0);
+}
+
 interface GameStore {
   game: GameState | null;
   selected: CellIndex | null;
   noteMode: boolean;
   paused: boolean;
   history: HistoryEntry[];
+  /** Süre işliyorsa bu dilimin başladığı an (epoch ms); durmuşsa null. Kaydedilmez. */
+  runningSince: number | null;
 
   newGame(difficulty: Difficulty, seed?: number): void;
+  restartSame(): void;
   select(i: CellIndex | null): void;
   moveSelection(dir: Direction): void;
   input(digit: number): void;
   erase(): void;
   undo(): void;
+  hint(rng?: Rng): void;
   toggleNoteMode(): void;
-  tick(deltaMs: number): void;
+  /** Oyun ekranı görünürken süreyi başlatır (duraklatılmışsa başlatmaz). */
+  startClock(): void;
+  /** Ekrandan çıkarken süreyi durdurur; duraklatma perdesi göstermez. */
+  stopClock(): void;
+  pause(): void;
+  resume(): void;
+  /** İşleyen süreyi elapsedMs'e aktarır (periyodik kayıt için); süre işlemeye devam eder. */
+  tick(): void;
+  /** Kayıtlı oyunu AsyncStorage'dan yükler. */
+  loadSaved(): Promise<void>;
 }
 
+/** İşleyen dilimi game.elapsedMs'e katar. */
+function foldTime(g: GameState, runningSince: number | null, now: number): GameState {
+  return runningSince === null
+    ? g
+    : { ...g, elapsedMs: g.elapsedMs + Math.max(0, now - runningSince) };
+}
+
+const freshState = (game: GameState) => ({
+  game,
+  selected: null,
+  noteMode: false,
+  paused: false,
+  history: [] as HistoryEntry[],
+  runningSince: null,
+});
+
 export const useGameStore = create<GameStore>()((set, get) => {
-  /** Tabloyu değiştirmeden önce anlık görüntü alır ve yeni değerleri yazar. */
+  /**
+   * Tabloyu değiştirmeden önce anlık görüntü alır, yeni değerleri yazar ve
+   * kazanma/kaybetme kontrolü yapar. Oyun biterse işleyen süre o an elapsedMs'e eklenir
+   * ki kaydedilmemiş saniyeler kaybolmasın.
+   */
   const commit = (g: GameState, values: number[], notes: number[], extra: Partial<GameState>) => {
     const history = [...get().history, { values: g.values, notes: g.notes }];
     if (history.length > MAX_HISTORY) history.shift();
-    const won = values.every((v, i) => v === g.solution[i]);
-    set({
-      game: { ...g, ...extra, values, notes, status: won ? 'won' : g.status },
-      history,
-    });
+    const next: GameState = { ...g, ...extra, values, notes };
+    if (values.every((v, i) => v === g.solution[i])) next.status = 'won';
+    else if (next.mistakes >= MISTAKE_LIMIT) next.status = 'lost';
+
+    if (next.status !== 'playing') {
+      set({ game: foldTime(next, get().runningSince, Date.now()), history, runningSince: null });
+    } else {
+      set({ game: next, history });
+    }
+  };
+
+  const canPlay = () => {
+    const { game, paused } = get();
+    return game !== null && !paused && game.status === 'playing' ? game : null;
   };
 
   return {
@@ -93,11 +178,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
     noteMode: false,
     paused: false,
     history: [],
+    runningSince: null,
 
     newGame(difficulty, seed = newSeed()) {
       const { puzzle, solution } = generate(difficulty, mulberry32(seed));
-      set({
-        game: {
+      set(
+        freshState({
           id: makeId(),
           mode: 'normal',
           difficulty,
@@ -112,12 +198,28 @@ export const useGameStore = create<GameStore>()((set, get) => {
           status: 'playing',
           assisted: false,
           startedAt: Date.now(),
-        },
-        selected: null,
-        noteMode: false,
-        paused: false,
-        history: [],
-      });
+        }),
+      );
+    },
+
+    restartSame() {
+      const g = get().game;
+      if (!g) return;
+      set(
+        freshState({
+          ...g,
+          id: makeId(),
+          values: g.puzzle.slice(),
+          notes: new Array(81).fill(0),
+          mistakes: 0,
+          hintsLeft: HINTS[g.difficulty],
+          hintsUsed: 0,
+          elapsedMs: 0,
+          status: 'playing',
+          assisted: false,
+          startedAt: Date.now(),
+        }),
+      );
     },
 
     select(i) {
@@ -136,8 +238,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     input(digit) {
-      const { game: g, selected: i, noteMode, paused } = get();
-      if (!g || i === null || paused || g.status !== 'playing') return;
+      const g = canPlay();
+      const { selected: i, noteMode } = get();
+      if (!g || i === null) return;
       if (digit < 1 || digit > 9 || isLocked(g, i)) return;
 
       if (noteMode) {
@@ -168,9 +271,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     erase() {
-      const { game: g, selected: i, paused } = get();
-      if (!g || i === null || paused || g.status !== 'playing') return;
-      if (isLocked(g, i)) return;
+      const g = canPlay();
+      const i = get().selected;
+      if (!g || i === null || isLocked(g, i)) return;
       if (g.values[i] === 0 && g.notes[i] === 0) return;
       const values = g.values.slice();
       const notes = g.notes.slice();
@@ -180,8 +283,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     undo() {
-      const { game: g, history, paused } = get();
-      if (!g || paused || g.status !== 'playing' || history.length === 0) return;
+      const g = canPlay();
+      const { history } = get();
+      if (!g || history.length === 0) return;
       const last = history[history.length - 1];
       // Hata ve ipucu sayaçları geri alınmaz.
       set({
@@ -190,14 +294,99 @@ export const useGameStore = create<GameStore>()((set, get) => {
       });
     },
 
+    hint(rng = Math.random) {
+      const g = canPlay();
+      if (!g || g.hintsLeft <= 0) return;
+      // Seçili hücre boş/yanlışsa onu, değilse rastgele bir boş hücreyi doldur (Bölüm 4.7).
+      const sel = get().selected;
+      let target: number | null = sel !== null && !isLocked(g, sel) ? sel : null;
+      if (target === null) {
+        let pool = g.values.flatMap((v, i) => (v === 0 ? [i] : []));
+        if (pool.length === 0) pool = g.values.flatMap((_, i) => (isWrong(g, i) ? [i] : []));
+        if (pool.length === 0) return;
+        target = pool[Math.floor(rng() * pool.length)];
+      }
+      const d = g.solution[target];
+      const values = g.values.slice();
+      const notes = g.notes.slice();
+      values[target] = d;
+      notes[target] = 0;
+      for (const p of PEERS[target]) notes[p] &= ~noteBit(d);
+      set({ selected: target });
+      commit(g, values, notes, { hintsLeft: g.hintsLeft - 1, hintsUsed: g.hintsUsed + 1 });
+    },
+
     toggleNoteMode() {
       set({ noteMode: !get().noteMode });
     },
 
-    tick(deltaMs) {
-      const { game: g, paused } = get();
-      if (!g || paused || g.status !== 'playing' || deltaMs <= 0) return;
-      set({ game: { ...g, elapsedMs: g.elapsedMs + deltaMs } });
+    startClock() {
+      const { game, paused, runningSince } = get();
+      if (!game || paused || game.status !== 'playing' || runningSince !== null) return;
+      set({ runningSince: Date.now() });
+    },
+
+    stopClock() {
+      const { game, runningSince } = get();
+      if (!game || runningSince === null) return;
+      set({ game: foldTime(game, runningSince, Date.now()), runningSince: null });
+    },
+
+    pause() {
+      const { game, runningSince, paused } = get();
+      if (!game || game.status !== 'playing' || paused) return;
+      set({ game: foldTime(game, runningSince, Date.now()), runningSince: null, paused: true });
+    },
+
+    resume() {
+      const { game, paused } = get();
+      if (!game || !paused) return;
+      set({
+        paused: false,
+        runningSince: game.status === 'playing' ? Date.now() : null,
+      });
+    },
+
+    tick() {
+      const { game, runningSince } = get();
+      if (!game || runningSince === null) return;
+      const now = Date.now();
+      set({ game: foldTime(game, runningSince, now), runningSince: now });
+    },
+
+    async loadSaved() {
+      const saved = parseGame(await loadJSON(KEYS.game));
+      // Yükleme sürerken yeni oyun başlatıldıysa üzerine yazma.
+      if (saved && !get().game) set(freshState(saved));
     },
   };
+});
+
+// ---------------------------------------------------------------------------
+// Kalıcılık (Bölüm 10): her oyun değişikliğinden 300 ms sonra kaydet.
+// Biten oyun kayıttan silinir; "Devam et" yalnızca süren oyun için görünür.
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function writeSave(): Promise<void> {
+  const { game } = useGameStore.getState();
+  return game && game.status === 'playing' ? saveJSON(KEYS.game, game) : removeKey(KEYS.game);
+}
+
+/** Bekleyen kaydı hemen yazar (uygulama arka plana giderken çağrılır). */
+export function flushSave(): Promise<void> {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  return writeSave();
+}
+
+useGameStore.subscribe((s, prev) => {
+  if (s.game === prev.game) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    void writeSave();
+  }, SAVE_DEBOUNCE_MS);
 });
