@@ -48,6 +48,9 @@ export function NumberPad({ width, colors, themeStyle, hideCompletedDigits = tru
             onPress={() => input(d)}
             accessibilityRole="button"
             accessibilityLabel={`${d}, ${left} tane kaldı`}
+            accessibilityHint={
+              noteMode ? 'Seçili hücreye not olarak ekler veya kaldırır' : undefined
+            }
             accessibilityElementsHidden={hidden}
             importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
             style={{

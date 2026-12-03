@@ -687,6 +687,7 @@ Prototipteki görünüm temel alınır: **kobalt mavisi zemin, beyaz tahta, gün
 | `sudoku:v1:settings` | `Settings` |
 | `sudoku:v1:stats` | `Stats` |
 | `sudoku:v1:pregen` | Zorluk başına önceden üretilmiş bulmacalar |
+| `sudoku:v1:daily:<tarih>` | Süren günlük oyun (yalnızca bugünkü; eskileri açılışta silinir) |
 
 - Okuma hatası veya bozuk veri → varsayılanlara dön, uygulama çökmesin.
 - Şema değişirse `v2` anahtarlarına geçilip taşıma (migration) fonksiyonu yazılır.
@@ -729,6 +730,12 @@ Prototipteki görünüm temel alınır: **kobalt mavisi zemin, beyaz tahta, gün
 - Günlük oyun ayrı kaydedilir (normal oyunla çakışmaz): `sudoku:v1:daily:<tarih>`.
 - Günlük seri: art arda günlerde tamamlanma.
 - **Belirlenimcilik testi:** aynı tarih → aynı bulmaca (bkz. Bölüm 14). Bu yüzden üretici ve grader içinde `Math.random` **asla** kullanılmaz; her şey `rng` parametresinden gelir.
+- **Uygulama notları (Faz 7):**
+  - Günlük bulmaca oyuncunun simetri ayarından bağımsız, her zaman simetrik üretilir; aksi halde iki cihaz aynı gün farklı bulmaca açabilirdi.
+  - Normal oyun ve günlük oyun aynı anda sürebilir: biri ekrandayken diğeri kenarda bekler (`parked`). "Devam et" normal oyuna (`resumeNormal`), "Günlük bulmaca" günlük oyuna (`startDaily`) döner. Yeni normal oyun yalnızca eski normal oyunun yerini alır.
+  - Yalnızca bugünün günlük oyunu devam ettirilebilir; önceki günlerin yarım kayıtları açılışta silinir.
+  - Günlük oyun zorluk istatistiklerine girmez; yalnızca kazanılınca günlük seriye işlenir. Kaybetmek seriyi değiştirmez, aynı gün tekrar denenebilir. Seri, son tamamlama dünden eskiyse 0 gösterilir.
+  - Günün bulmacası ana menü açılınca arka planda, dilimlenerek hazırlanır (uzman gününde beklenmesin); sonuç anında üretilenle aynıdır.
 
 ---
 
@@ -927,6 +934,8 @@ Her fazın altında Claude Code'a **aynen yapıştırabileceğin** bir komut ve 
 - [ ] İki farklı cihazda aynı gün aynı günlük bulmaca açılıyor.
 - [ ] Animasyonlar akıcı (60 fps), hareketi azalt açıkken kapalı.
 - [ ] Ekran okuyucu (TalkBack/VoiceOver) ile tahtada gezinilebiliyor.
+
+> **Notlar:** Bit maskesi optimizasyonu Faz 5'te yapıldı. Animasyonlar hücre başına reanimated paylaşılan değerleriyle UI iş parçacığında çalışır; olaylar `detectBoardEffect` ile store değişikliklerinden çıkarılır. Hataları göster kapalıyken animasyon, titreşim ve ekran okuyucu duyurusu doğru/yanlış ayrımını belli etmez. Ekran okuyucu her hamlenin sonucunu duyurur ("5 doğru, satır tamamlandı."). Hareketi azalt açıkken alt sayfalar da animasyonsuz açılır. İkon ve açılış görselleri `node scripts/make-icons.mjs` ile üretilir (Lavanta sis renkleri).
 
 ---
 

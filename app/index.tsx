@@ -1,16 +1,19 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '../src/components/BottomSheet';
 import { SheetButton } from '../src/components/SheetButton';
 import type { Difficulty } from '../src/engine';
-import { useGameStore } from '../src/store/gameStore';
+import { scheduleDaily } from '../src/store/dailyCache';
+import { savedDaily, savedNormal, useGameStore } from '../src/store/gameStore';
 import { schedulePregen } from '../src/store/pregen';
+import { dailyStreakNow, useStatsStore } from '../src/store/statsStore';
 import { useSettingsStore } from '../src/store/settingsStore';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts, givenFont, userFont } from '../src/theme/typography';
+import { dailyDifficulty, localDateKey } from '../src/utils/daily';
 import { DIFFICULTY_LABELS, formatTime } from '../src/utils/format';
 
 const DIFFICULTIES: Difficulty[] = ['kolay', 'orta', 'zor', 'uzman'];
@@ -146,13 +149,44 @@ function IconButton({
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const saved = useGameStore((s) => (s.game?.status === 'playing' ? s.game : null));
+  const saved = useGameStore(savedNormal);
   const newGame = useGameStore((s) => s.newGame);
   const [pickerOpen, setPickerOpen] = useState(false);
   const symmetric = useSettingsStore((s) => s.symmetricPuzzles);
 
+  // Bugünün tarihi: menüye dönüldüğünde ve uygulama öne geldiğinde yenilenir (gece yarısı).
+  const [today, setToday] = useState(localDateKey);
+  useFocusEffect(useCallback(() => setToday(localDateKey()), []));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') setToday(localDateKey());
+    });
+    return () => sub.remove();
+  }, []);
+  const dailyGame = useGameStore((s) => savedDaily(s, today));
+  const daily = useStatsStore((s) => s.stats.daily);
+  const solvedToday = daily.completedDates.includes(today);
+  const streak = dailyStreakNow(daily, today);
+  const dailySub = dailyGame
+    ? `Devam et · ${formatTime(dailyGame.elapsedMs)}`
+    : solvedToday
+      ? `✓ Bugün çözüldü · Seri ${streak}`
+      : `${DIFFICULTY_LABELS[dailyDifficulty(today)]}${streak ? ` · Seri ${streak}` : ''}`;
+
   // Bölüm 5.7: menü açılınca her zorluk için bir bulmaca arka planda hazırlanır.
   useEffect(() => schedulePregen(symmetric), [symmetric]);
+  // Bölüm 13: bugünün bulmacası da arka planda hazırlanır (uzman gününde beklenmesin).
+  useEffect(() => scheduleDaily(today), [today]);
+
+  const openDaily = () => {
+    useGameStore.getState().startDaily(today);
+    router.push('/game');
+  };
+
+  const resume = () => {
+    useGameStore.getState().resumeNormal();
+    router.push('/game');
+  };
 
   const start = (d: Difficulty) => {
     newGame(d);
@@ -189,11 +223,11 @@ export default function HomeScreen() {
             primary
             label="Devam et"
             sublabel={`${DIFFICULTY_LABELS[saved.difficulty]} · ${formatTime(saved.elapsedMs)}`}
-            onPress={() => router.push('/game')}
+            onPress={resume}
           />
         ) : null}
         <MenuButton label="Yeni oyun" onPress={() => setPickerOpen(true)} />
-        <MenuButton label="Günlük bulmaca" sublabel="Yakında" disabled onPress={() => {}} />
+        <MenuButton label="Günlük bulmaca" sublabel={dailySub} onPress={openDaily} />
       </View>
 
       <View style={styles.footer}>

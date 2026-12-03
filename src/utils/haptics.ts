@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { useGameStore } from '../store/gameStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { detectFeedback, type FeedbackEvent } from './feedback';
+import { announcementFor, detectFeedback, type FeedbackEvent } from './feedback';
 
 /** Bölüm 9.5 — olay → titreşim türü. Hata olursa sessizce yutulur (ör. desteklemeyen cihaz). */
 export function playHaptic(event: FeedbackEvent): void {
@@ -29,7 +30,10 @@ export function playHaptic(event: FeedbackEvent): void {
   p.catch(() => {});
 }
 
-/** Oyun ekranında store değişikliklerini dinleyip titreşim çalar. */
+/**
+ * Oyun ekranında store değişikliklerini dinleyip titreşim çalar ve hamlenin sonucunu ekran
+ * okuyucuya duyurur (ekran okuyucu kapalıyken duyuru etkisizdir).
+ */
 export function useGameHaptics(): void {
   useEffect(
     () =>
@@ -38,8 +42,11 @@ export function useGameHaptics(): void {
           playHaptic('select');
           return;
         }
-        const event = detectFeedback(prev.game, s.game, useSettingsStore.getState().showMistakes);
+        const { showMistakes } = useSettingsStore.getState();
+        const event = detectFeedback(prev.game, s.game, showMistakes);
         if (event) playHaptic(event);
+        const message = announcementFor(prev.game, s.game, showMistakes);
+        if (message) AccessibilityInfo.announceForAccessibility(message);
       }),
     [],
   );

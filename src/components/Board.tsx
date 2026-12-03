@@ -1,9 +1,11 @@
-import { Fragment, useCallback, useMemo } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { B, C, R } from '../engine';
 import { isWrong, useGameStore } from '../store/gameStore';
 import type { Palette, ThemeStyle } from '../theme/colors';
+import { detectBoardEffect, type BoardEffect } from '../utils/feedback';
+import { useReduceMotion } from '../utils/motion';
 import { Cell, type Highlight } from './Cell';
 
 const THIN = 1;
@@ -46,6 +48,19 @@ export function Board({
   const selected = useGameStore((s) => s.selected);
   const select = useGameStore((s) => s.select);
   const hintInfo = useGameStore((s) => s.hintInfo);
+  const reduceMotion = useReduceMotion();
+
+  // Bölüm 9.4: store değişikliklerinden animasyon olayı çıkarılır; hareketi azalt açıksa yok.
+  const [lastEffect, setEffect] = useState<(BoardEffect & { key: number }) | null>(null);
+  const effect = reduceMotion ? null : lastEffect;
+  const effectSeq = useRef(0);
+  useEffect(() => {
+    if (reduceMotion) return;
+    return useGameStore.subscribe((s, prev) => {
+      const e = detectBoardEffect(prev.game, s.game, showErrors);
+      if (e) setEffect({ ...e, key: ++effectSeq.current });
+    });
+  }, [reduceMotion, showErrors]);
 
   const { radius, borderOuter, borderBox } = themeStyle;
   const cellSize = (size - borderOuter * 2 - THIN * 6 - borderBox * 2) / 9;
@@ -141,6 +156,9 @@ export function Board({
                       markMask={v.markMask}
                       markKeep={v.markKeep}
                       markStrike={v.markStrike}
+                      effectKind={effect?.cells.get(i)?.kind}
+                      effectDelay={effect?.cells.get(i)?.delay}
+                      effectKey={effect?.cells.has(i) ? effect.key : undefined}
                       colors={colors}
                       themeStyle={themeStyle}
                       onPress={onPress}

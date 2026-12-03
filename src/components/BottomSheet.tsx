@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColors } from '../theme/colors';
+import { useReduceMotion } from '../utils/motion';
 
 interface Props {
   visible: boolean;
@@ -21,12 +22,14 @@ export function BottomSheet({
 }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  // Hareketi azalt açıksa sayfa animasyonsuz açılır (Bölüm 9.4).
+  const reduceMotion = useReduceMotion();
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={reduceMotion ? 'none' : 'slide'}
       statusBarTranslucent
       onRequestClose={onRequestClose}
     >

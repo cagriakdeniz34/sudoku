@@ -5,7 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { SheetButton } from '../src/components/SheetButton';
 import type { Difficulty } from '../src/engine';
-import { STAT_DIFFICULTIES, averageTime, useStatsStore, winRate } from '../src/store/statsStore';
+import {
+  STAT_DIFFICULTIES,
+  averageTime,
+  dailyStreakNow,
+  useStatsStore,
+  winRate,
+} from '../src/store/statsStore';
+import { localDateKey } from '../src/utils/daily';
 import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
 import { DIFFICULTY_LABELS, formatTime } from '../src/utils/format';
@@ -113,10 +120,11 @@ export default function StatsScreen() {
         <View style={[styles.daily, { backgroundColor: colors.board, borderRadius: radius }]}>
           <Text style={[styles.dailyTitle, { color: colors.ink }]}>Günlük bulmaca serisi</Text>
           <Text style={[styles.dailyText, { color: colors.note }]}>
-            Mevcut seri {stats.daily.currentStreak} · En iyi seri {stats.daily.bestStreak}
+            Mevcut seri {dailyStreakNow(stats.daily, localDateKey())} · En iyi seri{' '}
+            {stats.daily.bestStreak}
           </Text>
           <Text style={[styles.dailyText, { color: colors.note }]}>
-            Günlük bulmaca yakında geliyor.
+            Toplam çözülen gün: {stats.daily.completedDates.length}
           </Text>
         </View>
 

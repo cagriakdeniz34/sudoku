@@ -51,6 +51,7 @@ export function GameHeader({
   onBack,
 }: Props) {
   const difficulty = useGameStore((s) => s.game?.difficulty);
+  const daily = useGameStore((s) => s.game?.mode === 'daily');
   const mistakes = useGameStore((s) => s.game?.mistakes ?? 0);
   const playing = useGameStore((s) => s.game?.status === 'playing');
   const paused = useGameStore((s) => s.paused);
@@ -70,8 +71,8 @@ export function GameHeader({
       >
         <Text style={[styles.icon, text]}>‹</Text>
       </Pressable>
-      <Text style={[styles.difficulty, text]} numberOfLines={1}>
-        {difficulty ? DIFFICULTY_LABELS[difficulty] : ''}
+      <Text style={[styles.difficulty, text]} numberOfLines={1} accessibilityRole="header">
+        {difficulty ? `${daily ? 'Günlük · ' : ''}${DIFFICULTY_LABELS[difficulty]}` : ''}
       </Text>
       {showMistakes ? (
         <Text

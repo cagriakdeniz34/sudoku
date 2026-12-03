@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useGameStore } from '../store/gameStore';
+import { useStatsStore } from '../store/statsStore';
 import { useColors } from '../theme/colors';
 import { fonts } from '../theme/typography';
 import { formatTime } from '../utils/format';
@@ -22,6 +23,8 @@ export function ResultSheet({ mistakeLimit, onNewGame, onRetry, onMenu }: Props)
   const status = game?.status;
   const visible = status === 'won' || status === 'lost';
   const won = status === 'won';
+  const daily = game?.mode === 'daily';
+  const dailyStreak = useStatsStore((s) => s.stats.daily.currentStreak);
 
   const rows: [string, string][] = game
     ? [
@@ -39,7 +42,9 @@ export function ResultSheet({ mistakeLimit, onNewGame, onRetry, onMenu }: Props)
         </Text>
         <Text style={[styles.subtitle, { color: colors.note }]}>
           {won
-            ? 'Bulmacayı çözdün.'
+            ? daily
+              ? `Günlük bulmacayı çözdün. Günlük seri: ${dailyStreak}`
+              : 'Bulmacayı çözdün.'
             : mistakeLimit
               ? `${mistakeLimit} hata hakkın doldu.`
               : 'Hata hakkın doldu.'}
@@ -67,7 +72,10 @@ export function ResultSheet({ mistakeLimit, onNewGame, onRetry, onMenu }: Props)
       </View>
       <View style={styles.buttons}>
         {won ? (
-          <SheetButton label="Yeni oyun (aynı zorluk)" onPress={onNewGame} />
+          <SheetButton
+            label={daily ? 'Yeni oyun' : 'Yeni oyun (aynı zorluk)'}
+            onPress={onNewGame}
+          />
         ) : (
           <>
             <SheetButton label="Bu bulmacayı tekrar dene" onPress={onRetry} />

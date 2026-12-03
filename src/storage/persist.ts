@@ -8,6 +8,21 @@ export const KEYS = {
   pregen: 'sudoku:v1:pregen',
 } as const;
 
+const DAILY_PREFIX = 'sudoku:v1:daily:';
+
+/** Günlük oyunun anahtarı: `sudoku:v1:daily:<tarih>` (Bölüm 13). */
+export const dailyKey = (dateKey: string): string => DAILY_PREFIX + dateKey;
+export const isDailyKey = (key: string): boolean => key.startsWith(DAILY_PREFIX);
+
+/** Tüm anahtarlar (hata olursa boş liste). */
+export async function listKeys(): Promise<readonly string[]> {
+  try {
+    return await AsyncStorage.getAllKeys();
+  } catch {
+    return [];
+  }
+}
+
 /** JSON okur; anahtar yoksa, okuma hatası veya bozuk veri varsa null döner (uygulama çökmez). */
 export async function loadJSON(key: string): Promise<unknown> {
   try {
