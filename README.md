@@ -142,6 +142,11 @@ Derleme bitince EAS'in verdiği bağlantıdan APK telefona indirilip kurulur.
 - Hamle duyuruları ekran okuyucuya iletilmez; hücre ve düğme etiketleri yine okunur.
 - Kayıtlar tarayıcının yerel depolamasında tutulur; tarayıcı verisi silinirse kaybolur.
 
+### Lisans
+
+[MIT](LICENSE) © 2026 Çağrı Akdeniz. Kodu kullanabilir, değiştirebilir ve dağıtabilirsiniz; telif ve
+lisans metnini korumanız yeterlidir.
+
 ---
 
 ## English
@@ -229,3 +234,8 @@ npm run build:apk    # Android preview APK via EAS (needs an Expo account: eas l
 Every push to `master` runs the checks, builds the web version and deploys it to GitHub Pages
 (`.github/workflows/deploy-web.yml`). One-time setup: **Settings → Pages → Build and deployment →
 Source: GitHub Actions**.
+
+### License
+
+[MIT](LICENSE) © 2026 Çağrı Akdeniz. You may use, modify and distribute the code as long as the
+copyright and license notice are kept.
