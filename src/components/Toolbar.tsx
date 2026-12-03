@@ -103,8 +103,7 @@ export function Toolbar({ colors, showAutoNotes = false }: ToolbarProps) {
         icon="💡"
         label="İpucu"
         onPress={() => hint()}
-        // Hak bitse de açıklama açılabilir; yalnızca rakam yazılamaz.
-        disabled={paused}
+        disabled={hintsLeft <= 0 || paused}
         badge={hintsLeft}
         colors={colors}
         accessibilityHint={`${hintsLeft} ipucu hakkı`}

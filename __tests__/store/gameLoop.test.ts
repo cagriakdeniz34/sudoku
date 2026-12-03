@@ -202,18 +202,18 @@ describe('akıllı ipucu (Faz 6)', () => {
     expect(digit).toBe(game().solution[cell]);
   });
 
-  it('hak bitince açıklama yine açılır ama rakam yazılmaz; geri alma hakkı geri vermez', () => {
+  it('hak bitince çalışmaz: açıklama da gösterilmez, hedef hücre seçilmez', () => {
+    // Açıklama hedef hücreyi ve rakamı söylediği için hak yokken gösterilmesi sınırsız
+    // ipucu demek olurdu.
     for (let k = 0; k < HINTS.orta; k++) fullHint();
     expect(game().hintsLeft).toBe(0);
     const before = game();
-    store().hint(); // ilk basış: açıklama açılır
-    const info = store().hintInfo!;
-    expect(info).not.toBeNull();
-    expect(info.digit).toBe(game().solution[info.cell]);
-    store().hint(); // ikinci basış: hak yok, yazılmaz
+    store().select(null);
+    store().hint();
+    store().hint();
+    expect(store().hintInfo).toBeNull();
+    expect(store().selected).toBeNull();
     expect(game()).toBe(before);
-    expect(store().hintInfo).toBe(info); // açıklama açık kalır
-    expect(game().hintsUsed).toBe(HINTS.orta);
     store().undo();
     expect(game().hintsLeft).toBe(0);
     expect(game().hintsUsed).toBe(HINTS.orta);

@@ -13,7 +13,6 @@ interface Props {
 /**
  * Akıllı ipucu açıklaması (Faz 6). Araç çubuğu ve tuş takımının yerini alır: tekniği anlatır,
  * "Rakamı yaz" ikinci basışa karşılık gelir (hak burada düşer), "Kapat" ipucunu iptal eder.
- * Hak bitmişse açıklama yine gösterilir; düğme yerine "İpucu hakkın kalmadı" yazar.
  */
 export function HintPanel({ height, colors, themeStyle }: Props) {
   const info = useGameStore((s) => s.hintInfo);
@@ -52,33 +51,23 @@ export function HintPanel({ height, colors, themeStyle }: Props) {
       >
         {info.text}
       </Text>
-      {hintsLeft > 0 ? (
-        <Pressable
-          onPress={() => hint()}
-          accessibilityRole="button"
-          accessibilityLabel={`Rakamı yaz, ${hintsLeft} ipucu hakkından biri kullanılır`}
-          style={({ pressed }) => [
-            styles.place,
-            {
-              backgroundColor: colors.selected,
-              borderRadius: themeStyle.radius,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <Text style={[styles.placeText, { color: colors.selectedInk }]}>
-            Rakamı yaz ({info.digit}) · kalan hak {hintsLeft}
-          </Text>
-        </Pressable>
-      ) : (
-        <View
-          accessible
-          accessibilityLabel="İpucu hakkın kalmadı"
-          style={[styles.place, { backgroundColor: colors.peer, borderRadius: themeStyle.radius }]}
-        >
-          <Text style={[styles.placeText, { color: colors.note }]}>İpucu hakkın kalmadı</Text>
-        </View>
-      )}
+      <Pressable
+        onPress={() => hint()}
+        accessibilityRole="button"
+        accessibilityLabel={`Rakamı yaz, ${hintsLeft} ipucu hakkından biri kullanılır`}
+        style={({ pressed }) => [
+          styles.place,
+          {
+            backgroundColor: colors.selected,
+            borderRadius: themeStyle.radius,
+            opacity: pressed ? 0.8 : 1,
+          },
+        ]}
+      >
+        <Text style={[styles.placeText, { color: colors.selectedInk }]}>
+          Rakamı yaz ({info.digit}) · kalan hak {hintsLeft}
+        </Text>
+      </Pressable>
     </View>
   );
 }
