@@ -133,7 +133,8 @@ interface GameStore {
   undo(): void;
   /**
    * Akıllı ipucu (Faz 6): ilk basışta ilgili hücreleri vurgular ve tekniği açıklar; ikinci
-   * basışta rakamı yerleştirir. İpucu hakkı yalnızca yerleştirmede düşer.
+   * basışta rakamı yerleştirir. İpucu hakkı yalnızca yerleştirmede düşer; hak bitince de
+   * açıklama gösterilir ama rakam yazılmaz.
    */
   hint(rng?: Rng): void;
   /** Açık ipucu açıklamasını kapatır. */
@@ -378,12 +379,13 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     hint(rng = Math.random) {
       const g = canPlay();
-      if (!g || g.hintsLeft <= 0) return;
+      if (!g) return;
       const { hintInfo } = get();
 
-      // İkinci basış: açıklanan rakamı yerleştir (hak burada düşer).
+      // İkinci basış: açıklanan rakamı yerleştir (hak burada düşer). Hak yoksa açıklama
+      // açık kalır ama rakam yazılmaz.
       if (hintInfo) {
-        placeHint(g, hintInfo.cell, hintInfo.digit);
+        if (g.hintsLeft > 0) placeHint(g, hintInfo.cell, hintInfo.digit);
         return;
       }
 
@@ -398,7 +400,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
 
       // Mantık bir yerleştirme bulamazsa (beklenmez): eski davranış — seçili boş/yanlış hücreyi,
-      // yoksa rastgele bir boş hücreyi doldur (Bölüm 4.7).
+      // yoksa rastgele bir boş hücreyi doldur (Bölüm 4.7). Bu yol doğrudan yazdığı için hak ister.
+      if (g.hintsLeft <= 0) return;
       const sel = get().selected;
       let target: number | null = sel !== null && !isLocked(g, sel) ? sel : null;
       if (target === null) {
