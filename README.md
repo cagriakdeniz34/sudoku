@@ -5,13 +5,27 @@
 **▶ Hemen oyna / Play now: <https://cagriakdeniz34.github.io/sudoku/>**
 
 <p align="center">
-  <img src="docs/screenshots/menu.png" alt="Ana menü / Main menu" width="200" />
-  <img src="docs/screenshots/oyun.png" alt="Oyun ekranı / Game screen" width="200" />
-  <img src="docs/screenshots/ipucu.png" alt="Akıllı ipucu / Smart hint" width="200" />
-  <img src="docs/screenshots/istatistik.png" alt="İstatistikler / Statistics" width="200" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/menu-koyu.PNG" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/menu-acik.PNG" />
+    <img src="docs/screenshots/menu-acik.PNG" alt="Ana menü / Main menu" width="200" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/oyun-koyu.PNG" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/oyun-acik.PNG" />
+    <img src="docs/screenshots/oyun-acik.PNG" alt="Oyun ekranı / Game screen" width="200" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ipucu-koyu.PNG" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/ipucu-acik.PNG" />
+    <img src="docs/screenshots/ipucu-acik.PNG" alt="Akıllı ipucu / Smart hint" width="200" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/istatistik-koyu.PNG" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/istatistik-acik.PNG" />
+    <img src="docs/screenshots/istatistik-acik.PNG" alt="İstatistikler / Statistics" width="200" />
+  </picture>
 </p>
-
-<!-- Ekran görüntüleri: docs/screenshots/ klasörüne yukarıdaki adlarla ekleyin. -->
 
 ---
 
