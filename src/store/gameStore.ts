@@ -25,6 +25,7 @@ import {
 import { dailySeed, localDateKey, parseDateKey } from '../utils/daily';
 import { sanitizeName, type DuelOpponent } from '../utils/duel';
 import { GENITIVE } from '../utils/feedback';
+import { reduceMotionNow } from '../utils/motion';
 import { describeHint, type HintInfo } from '../utils/hintText';
 import { WEEKLY_DIFFICULTY, isWeekKey, isoWeekKey, weeklySeed } from '../utils/weekly';
 import { takeDaily } from './dailyCache';
@@ -82,18 +83,42 @@ export interface GameState {
 /**
  * Faz 10.1 — bir hamle. `t` oyun süresidir (ms; duraklatma hariç). `geri` hamlesinde `cell`
  * değeri değişen hücredir (yalnızca notlar değiştiyse -1), `digit` geri alma sonrası değer,
- * `correct` geri alma sonrası hücrede doğru rakam olup olmadığıdır.
+ * `correct` geri alma sonrası hücrede doğru rakam olup olmadığıdır. `oto`: otomatik bitirmenin
+ * doldurduğu hücre (oyuncu hamlesi değildir; yetenek profiline girmez).
  */
 export interface Move {
   t: number;
   cell: number;
-  kind: 'yaz' | 'not' | 'sil' | 'ipucu' | 'geri';
+  kind: 'yaz' | 'not' | 'sil' | 'ipucu' | 'geri' | 'oto';
   digit?: number;
   correct?: boolean;
 }
 
 export const MAX_MOVES = 400;
-const MOVE_KINDS: Move['kind'][] = ['yaz', 'not', 'sil', 'ipucu', 'geri'];
+
+/** Otomatik bitirme: en fazla bu kadar boş hücre kalınca başlar. */
+export const AUTO_FINISH_MAX = 9;
+/** Otomatik bitirmede hücreler arası süre (ms). */
+export const AUTO_FILL_STEP_MS = 80;
+
+/**
+ * Otomatik bitirme koşulu: 1–AUTO_FINISH_MAX boş hücre kaldı ve tahtada hiç yanlış rakam yok
+ * (gerçek yanlışlar; "Hataları göster" kapalı olsa da). Koşul tutarsa doldurulacak hücreler satır
+ * satır (indeks sırasıyla), tutmazsa null.
+ */
+export function autoFinishCells(
+  g: Pick<GameState, 'values' | 'solution' | 'status'>,
+): number[] | null {
+  if (g.status !== 'playing') return null;
+  const empty: number[] = [];
+  for (let i = 0; i < 81; i++) {
+    const v = g.values[i];
+    if (v === 0) empty.push(i);
+    else if (v !== g.solution[i]) return null;
+  }
+  return empty.length >= 1 && empty.length <= AUTO_FINISH_MAX ? empty : null;
+}
+const MOVE_KINDS: Move['kind'][] = ['yaz', 'not', 'sil', 'ipucu', 'geri', 'oto'];
 
 /**
  * Hamleyi ekler. Sınır dolunca önce en eski not hamlesi atılır (notlar ilerlemeyi
@@ -273,6 +298,11 @@ interface GameStore {
   lockMode: boolean;
   /** Kilitli sayı (1–9); kilit açık ama sayı seçilmediyse null. */
   lockedDigit: number | null;
+  /**
+   * Otomatik bitirme sürüyor: süre durdu, son hücreler sırayla dolduruluyor; tahta ve tuşlar
+   * kapalı. Oyun bitince false olur.
+   */
+  finishing: boolean;
   /** Kısa süre gösterilen bildirim ("Önce bir sayı seç"); id her bildirimde artar. */
   notice: { text: string; id: number } | null;
 
@@ -408,6 +438,7 @@ const freshState = (game: GameState) => ({
   runningSince: null,
   hintInfo: null,
   newRecord: false,
+  finishing: false,
 });
 
 /** Yanlış rakamları silinmiş tablo: mantık yalnızca doğru bilgiden çalışır. */
@@ -455,10 +486,80 @@ export const useGameStore = create<GameStore>()((set, get) => {
       else if (done.duel) stats.recordDuel(done);
       // Faz 10.4: her biten oyun (kodlu/günlük dahil) yetenek profilini günceller.
       useSkillStore.getState().recordGame(done);
-      set({ ...also, game: done, history, runningSince: null, hintInfo: null, newRecord });
+      set({
+        ...also,
+        game: done,
+        history,
+        runningSince: null,
+        hintInfo: null,
+        newRecord,
+        finishing: false,
+      });
     } else {
       set({ ...also, game: next, history, hintInfo: null });
+      maybeAutoFinish();
     }
+  };
+
+  /**
+   * Otomatik bitirme: koşul tutarsa (ayar açık, ≤9 boş, yanlış yok) süre o an durur ve kalan
+   * hücreler satır satır AUTO_FILL_STEP_MS arayla doğru rakamla dolar (her biri normal "doğru
+   * rakam" animasyonuyla). Hata, ipucu veya yardım sayılmaz. Hareketi azalt açıksa hepsi anında
+   * dolar. Son hücre oyunu normal yoldan (commit) kazandırır: istatistik ve rekor işlenir.
+   */
+  let fillTimer: ReturnType<typeof setTimeout> | null = null;
+  const maybeAutoFinish = () => {
+    const { game, paused, finishing } = get();
+    if (!game || paused || finishing || !useSettingsStore.getState().autoFinish) return;
+    const cells = autoFinishCells(game);
+    if (!cells) return;
+    const stopped = foldTime(game, get().runningSince, Date.now());
+    set({
+      game: stopped,
+      runningSince: null,
+      finishing: true,
+      hintInfo: null,
+      selected: null,
+      notice: { text: 'Son hücreler dolduruluyor…', id: ++noticeId },
+    });
+    const id = stopped.id;
+    if (reduceMotionNow()) {
+      fillCells(cells);
+      return;
+    }
+    const step = (k: number) => {
+      fillTimer = setTimeout(() => {
+        fillTimer = null;
+        const s = get();
+        if (!s.finishing || s.game?.id !== id) return; // oyun değişti
+        fillCells([cells[k]]);
+        if (k + 1 < cells.length) step(k + 1);
+      }, AUTO_FILL_STEP_MS);
+    };
+    step(0);
+  };
+
+  /** Hücreleri doğru rakamla doldurur (hamle kaydında 'oto'). */
+  const fillCells = (cells: number[]) => {
+    const g = get().game;
+    if (!g || g.status !== 'playing') return;
+    const values = g.values.slice();
+    const notes = g.notes.slice();
+    let moves = g.moves;
+    const t = Math.round(g.elapsedMs);
+    for (const cell of cells) {
+      const d = g.solution[cell];
+      values[cell] = d;
+      notes[cell] = 0;
+      clearPeerNotes(notes, cell, d);
+      moves = pushMove(moves, { t, kind: 'oto', cell, digit: d, correct: true });
+    }
+    commit({ ...g, moves }, values, notes, {});
+  };
+
+  const cancelFill = () => {
+    if (fillTimer) clearTimeout(fillTimer);
+    fillTimer = null;
   };
 
   /**
@@ -483,8 +584,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
   };
 
   const canPlay = () => {
-    const { game, paused } = get();
-    return game !== null && !paused && game.status === 'playing' ? game : null;
+    const { game, paused, finishing } = get();
+    return game !== null && !paused && !finishing && game.status === 'playing' ? game : null;
   };
 
   /**
@@ -497,6 +598,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       (g): g is GameState =>
         !!g && g.status === 'playing' && g.id !== next.id && g.mode !== next.mode,
     );
+    cancelFill();
     set({ ...freshState(next), parked: others });
   };
 
@@ -574,6 +676,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     lockMode: false,
     lockedDigit: null,
     notice: null,
+    finishing: false,
 
     newGame(difficulty, seed) {
       // Yarım bırakılan normal oyun yalnızca silinir; istatistiğe işlenmez (Bölüm 12). Süren
@@ -675,6 +778,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     restartSame() {
       const g = get().game;
       if (!g) return;
+      cancelFill();
       set(
         freshState({
           ...g,
@@ -695,10 +799,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     select(i) {
+      if (get().finishing) return; // otomatik bitirme sırasında tahta kapalı
       set({ selected: i, hintInfo: null });
     },
 
     moveSelection(dir) {
+      if (get().finishing) return;
       const cur = get().selected ?? 40;
       let r = R(cur);
       let c = C(cur);
@@ -785,6 +891,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         history: history.slice(0, -1),
         hintInfo: null,
       });
+      maybeAutoFinish(); // ör. son yanlış rakamı geri almak
     },
 
     hint(rng = Math.random) {
@@ -855,9 +962,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     startClock() {
-      const { game, paused, runningSince } = get();
-      if (!game || paused || game.status !== 'playing' || runningSince !== null) return;
+      const { game, paused, runningSince, finishing } = get();
+      if (!game || paused || finishing || game.status !== 'playing' || runningSince !== null)
+        return;
       set({ runningSince: Date.now() });
+      // Koşulu zaten tutan oyun (ör. dolum yarıda kalıp yeniden açılan) hemen tamamlanır.
+      maybeAutoFinish();
     },
 
     stopClock() {
@@ -867,8 +977,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     pause() {
-      const { game, runningSince, paused } = get();
-      if (!game || game.status !== 'playing' || paused) return;
+      const { game, runningSince, paused, finishing } = get();
+      // Otomatik bitirme sürerken duraklatılmaz (süre zaten durdu, birkaç yüz ms'de biter).
+      if (!game || game.status !== 'playing' || paused || finishing) return;
       set({
         game: foldTime(game, runningSince, Date.now()),
         runningSince: null,
@@ -884,6 +995,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         paused: false,
         runningSince: game.status === 'playing' ? Date.now() : null,
       });
+      maybeAutoFinish();
     },
 
     tick() {

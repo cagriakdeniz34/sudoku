@@ -59,6 +59,8 @@ değil, **çözmek için gereken mantık tekniklerine** göre belirlenir.
 - **Not modu**, otomatik notlar, geri alma (300 hamle), silgi.
 - **Sayı kilidi:** 🔒 Kilit açıkken bir sayı seç, sonra hücrelere dokunarak yaz (not modunda not
   olarak); aynı sayıya tekrar dokunmak kaldırır. Web'de `L` tuşu.
+- **Otomatik bitir:** 9 veya daha az boş hücre kalıp tahtada yanlış yokken süre durur ve kalan
+  hücreler kendiliğinden dolar (Ayarlar → Yardımlar, varsayılan açık).
 - **Hata sınırı** (3, 5 veya yok) ve hataları gösterme seçeneği.
 - **İstatistikler:** Zorluk başına oynanan/kazanılan oyun, en iyi ve ortalama süre, seriler.
 - **Dört tema** (Lavanta sis, Adaçayı, Kum ve şeftali, Klasik mavi), açık/koyu görünüm. Tüm renkler
@@ -207,6 +209,8 @@ Turkish.
 - **Notes mode**, auto-notes, undo (300 moves), eraser.
 - **Number lock:** with 🔒 Lock on, pick a digit and tap cells to place it (as a note in notes
   mode); tapping the same digit again removes it. `L` toggles it on the web.
+- **Auto-finish:** with 9 or fewer empty cells and no wrong digits, the timer stops and the
+  remaining cells fill themselves (Settings → Assists, on by default).
 - **Mistake limit** (3, 5 or none) and an option to show mistakes.
 - **Statistics:** games played/won, best and average times, streaks per difficulty.
 - **Four themes** with light/dark modes; every color pair is covered by a contrast test.

@@ -23,6 +23,8 @@ export interface Settings {
   autoRemoveNotes: boolean;
   /** Araç çubuğunda "Oto not" düğmesi (Bölüm 4.5, varsayılan kapalı). */
   autoNotes: boolean;
+  /** ≤9 boş hücre kalıp yanlış yokken kalanlar otomatik dolar (varsayılan açık). */
+  autoFinish: boolean;
   hideCompletedDigits: boolean;
   showTimer: boolean;
   haptics: boolean;
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highlightPeers: true,
   autoRemoveNotes: true,
   autoNotes: false,
+  autoFinish: true,
   hideCompletedDigits: true,
   showTimer: true,
   haptics: true,
@@ -62,6 +65,7 @@ const BOOLEAN_KEYS = [
   'highlightPeers',
   'autoRemoveNotes',
   'autoNotes',
+  'autoFinish',
   'hideCompletedDigits',
   'showTimer',
   'haptics',

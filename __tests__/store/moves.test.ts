@@ -12,6 +12,7 @@ import {
   type Move,
 } from '../../src/store/gameStore';
 import { useSkillStore } from '../../src/store/skillStore';
+import { useSettingsStore } from '../../src/store/settingsStore';
 
 const store = () => useGameStore.getState();
 const game = (): GameState => store().game!;
@@ -166,4 +167,10 @@ describe('hamle kaydı (Faz 10.1)', () => {
     const seen = Object.values(skills).reduce((n, s) => n + s!.gorulen, 0);
     expect(seen).toBe(game().puzzle.filter((v) => v === 0).length);
   });
+});
+
+// Bu dosya tahtayı elle sonuna kadar doldurup kazanmayı sınar; otomatik bitirme
+// (__tests__/store/autoFinish.test.ts) burada kapalı. Üstteki beforeEach'lerden sonra çalışır.
+beforeEach(() => {
+  useSettingsStore.setState({ autoFinish: false });
 });

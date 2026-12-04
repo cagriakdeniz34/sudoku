@@ -11,6 +11,7 @@ import {
   useGameStore,
   type GameState,
 } from '../../src/store/gameStore';
+import { useSettingsStore } from '../../src/store/settingsStore';
 
 const store = () => useGameStore.getState();
 const game = (): GameState => {
@@ -386,4 +387,10 @@ describe('kalıcılık', () => {
     await store().loadSaved();
     expect(store().game).toBeNull();
   });
+});
+
+// Bu dosya tahtayı elle sonuna kadar doldurup kazanmayı sınar; otomatik bitirme
+// (__tests__/store/autoFinish.test.ts) burada kapalı. Üstteki beforeEach'lerden sonra çalışır.
+beforeEach(() => {
+  useSettingsStore.setState({ autoFinish: false });
 });

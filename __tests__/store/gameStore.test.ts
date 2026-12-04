@@ -7,6 +7,7 @@ import {
   useGameStore,
   type GameState,
 } from '../../src/store/gameStore';
+import { useSettingsStore } from '../../src/store/settingsStore';
 
 const store = () => useGameStore.getState();
 const game = (): GameState => {
@@ -181,4 +182,10 @@ describe('diğer', () => {
     store().moveSelection('right');
     expect(store().selected).toBe(10);
   });
+});
+
+// Bu dosya tahtayı elle sonuna kadar doldurup kazanmayı sınar; otomatik bitirme
+// (__tests__/store/autoFinish.test.ts) burada kapalı. Üstteki beforeEach'lerden sonra çalışır.
+beforeEach(() => {
+  useSettingsStore.setState({ autoFinish: false });
 });

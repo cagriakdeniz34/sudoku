@@ -47,6 +47,8 @@ export function useGameHaptics(): void {
         if (s.notice && s.notice !== prev.notice) {
           AccessibilityInfo.announceForAccessibility(s.notice.text);
         }
+        // Otomatik bitirme: hücre başına titreşim ve duyuru yok (başta bir bildirim, sonda kazanma).
+        if (s.finishing) return;
         if (s.selected !== prev.selected && s.selected !== null && s.game === prev.game) {
           playHaptic('select');
           return;

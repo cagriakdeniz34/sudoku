@@ -26,6 +26,7 @@ describe('settingsStore', () => {
       highlightPeers: true,
       autoRemoveNotes: true,
       autoNotes: false,
+      autoFinish: true,
       hideCompletedDigits: true,
       showTimer: true,
       haptics: true,

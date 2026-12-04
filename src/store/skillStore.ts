@@ -74,14 +74,16 @@ export function applyGame(prev: Skills, game: GameState, analysis: PuzzleAnalysi
   replay.cells.forEach((c, cell) => {
     const t = analysis.cellTechnique[cell];
     if (!t || game.puzzle[cell] !== 0) return;
-    const touched = c.correctAt !== null || c.mistakes > 0;
+    // Otomatik bitirmenin doldurduğu hücreyi oyuncu çözmedi; yalnızca önceden hata yaptıysa sayılır.
+    const solved = c.correctAt !== null && !c.auto;
+    const touched = solved || c.mistakes > 0;
     if (!touched) return;
     const s = { ...(next[t] ?? empty()) };
     s.gorulen++;
     if (c.mistakes > 0) s.hata++;
     if (c.byHint) s.ipucu++;
     const wait = waits.get(cell);
-    if (c.correctAt !== null && !c.byHint && wait !== undefined) {
+    if (solved && !c.byHint && wait !== undefined) {
       s.ortSure = (s.ortSure * s.sureSayi + wait) / (s.sureSayi + 1);
       s.sureSayi++;
     }

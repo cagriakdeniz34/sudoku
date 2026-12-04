@@ -280,3 +280,9 @@ describe('kayıt: her tür ayrı anahtarda (Faz 9.4)', () => {
     expect(await AsyncStorage.getItem(KEYS.weekly)).toBeNull();
   });
 });
+
+// Bu dosya tahtayı elle sonuna kadar doldurup kazanmayı sınar; otomatik bitirme
+// (__tests__/store/autoFinish.test.ts) burada kapalı. Üstteki beforeEach'lerden sonra çalışır.
+beforeEach(() => {
+  useSettingsStore.setState({ autoFinish: false });
+});

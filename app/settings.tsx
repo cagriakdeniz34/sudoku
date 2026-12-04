@@ -218,6 +218,11 @@ export default function SettingsScreen() {
             hint="Araç çubuğuna düğme ekler; kullanılan oyun yardımlı sayılır ve rekora girmez"
           />
           <Toggle
+            k="autoFinish"
+            label="Otomatik bitir"
+            hint="9 veya daha az boş hücre kalınca ve yanlış yokken kalanlar kendiliğinden dolar"
+          />
+          <Toggle
             k="hideCompletedDigits"
             label="Tamamlanan rakamları gizle"
             hint="Tuş takımında"

@@ -43,6 +43,8 @@ export default function GameScreen() {
   const hintOpen = useGameStore((s) => s.hintInfo !== null);
   const hasDuel = useGameStore((s) => !!s.game?.duel);
   const notice = useGameStore((s) => s.notice);
+  // Otomatik bitirme sürerken tahta ve tuşlar dokunmaya kapalı.
+  const finishing = useGameStore((s) => s.finishing);
   const [toast, showToast] = useToast(1800);
   useEffect(() => {
     if (notice) showToast(notice.text);
@@ -143,7 +145,11 @@ export default function GameScreen() {
         {hasDuel ? <DuelBar colors={colors} /> : null}
       </View>
       <View
-        style={[styles.body, { paddingTop: topSpace, gap: GAP }]}
+        accessibilityElementsHidden={finishing}
+        style={[
+          styles.body,
+          { paddingTop: topSpace, gap: GAP, pointerEvents: finishing ? 'none' : 'auto' },
+        ]}
         onLayout={(e) => setMeasuredBody(Math.round(e.nativeEvent.layout.height))}
       >
         {paused ? (

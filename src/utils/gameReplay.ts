@@ -13,6 +13,8 @@ export interface CellReplay {
   byHint: boolean;
   /** Bu hücreye yazılan yanlış rakam sayısı. */
   mistakes: number;
+  /** Doğru rakam otomatik bitirmeyle mi geldi (oyuncu yerleştirmedi). */
+  auto: boolean;
 }
 
 export interface ProgressPoint {
@@ -44,6 +46,7 @@ export function replayGame(game: ReplayInput): Replay {
     correctAt: null,
     byHint: false,
     mistakes: 0,
+    auto: false,
   }));
   const empty = game.puzzle.map((v) => v === 0);
   let count = 0;
@@ -55,6 +58,7 @@ export function replayGame(game: ReplayInput): Replay {
     if (!ok && was) count--;
     c.correctAt = ok ? t : null;
     c.byHint = ok && hint;
+    c.auto = false;
     if (ok !== was) series.push({ t, count });
   };
   for (const m of game.moves) {
@@ -75,6 +79,10 @@ export function replayGame(game: ReplayInput): Replay {
         break;
       case 'geri':
         setCorrect(m.cell, !!m.correct, m.t, false);
+        break;
+      case 'oto':
+        setCorrect(m.cell, true, m.t, false);
+        cells[m.cell].auto = true;
         break;
       case 'not':
         break;

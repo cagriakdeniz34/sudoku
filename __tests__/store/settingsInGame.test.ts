@@ -142,3 +142,9 @@ describe('titreşim olayları (Bölüm 9.5)', () => {
     expect(detectFeedback(prev, game(), true)).toBeNull();
   });
 });
+
+// Bu dosya tahtayı elle sonuna kadar doldurup kazanmayı sınar; otomatik bitirme
+// (__tests__/store/autoFinish.test.ts) burada kapalı. Üstteki beforeEach'lerden sonra çalışır.
+beforeEach(() => {
+  useSettingsStore.setState({ autoFinish: false });
+});

@@ -221,3 +221,9 @@ describe('düello ve haftalık kayıtlarının doğrulanması (Faz 9.7)', () => 
     expect(parsed.duels.won).toBe(40);
   });
 });
+
+// Bu dosya tahtayı elle sonuna kadar doldurup kazanmayı sınar; otomatik bitirme
+// (__tests__/store/autoFinish.test.ts) burada kapalı. Üstteki beforeEach'lerden sonra çalışır.
+beforeEach(() => {
+  useSettingsStore.setState({ autoFinish: false });
+});

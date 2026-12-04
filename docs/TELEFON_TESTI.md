@@ -133,3 +133,23 @@ Hazırlık: Ayarlar → "Oto not" açık olsun (araç çubuğunda altı düğme)
 - [ ] TalkBack/VoiceOver: "Sayı kilidi açık, 5 kilitli", kapanınca "Sayı kilidi kapalı",
       kendiliğinden kapanınca "… hepsi yerleşti" duyuruluyor.
 - [ ] Web: oyun ekranında klavyeden L kilidi açıp kapatıyor; Ctrl+L gibi kısayollar etkilenmiyor.
+
+## Otomatik bitirme
+
+- [ ] Ayarlar → Yardımlar'da "Otomatik bitir" var ve açık.
+- [ ] Bir oyunda 10 boş hücre kalana kadar çöz, süreye bak, bir hücre daha doldur: süre o anda
+      duruyor, "Son hücreler dolduruluyor…" görünüyor, kalan hücreler satır satır (yukarıdan
+      aşağı, soldan sağa) pop animasyonuyla doluyor; ardından kazanma dalgası ve sonuç sayfası.
+- [ ] Sonuç sayfasındaki süre, dolum başladığı andaki süre; hata ve ipucu sayısı değişmemiş.
+      İstatistiklerde oyun kazanılmış, en iyi süre işlenmiş.
+- [ ] Dolum sırasında tahtaya, tuşlara ve araç çubuğuna dokunmak hiçbir şey yapmıyor; titreşim
+      hücre başına değil, yalnızca sonda (kazanma) geliyor.
+- [ ] 9 boş kaldığında tahtada bir yanlış rakam varsa dolum başlamıyor; yanlışı silince (veya geri
+      alınca) başlıyor. "Hataları göster" kapalıyken de aynı.
+- [ ] Ayar kapalıyken son hücreler elle doldurulmak zorunda.
+- [ ] Sistemde "hareketi azalt" açık: kalan hücreler animasyonsuz, anında doluyor.
+- [ ] Günlük bulmaca, haftalık turnuva ve bir düello bağlantısında da aynı şekilde çalışıyor;
+      günlük seri, haftalık en iyi sonuç ve düello karşılaştırması normal işleniyor.
+- [ ] Sonuç sayfasındaki analiz grafiği sona kadar çıkıyor; İstatistikler → Teknikler'deki
+      hücre sayıları otomatik dolan hücreleri saymıyor.
+- [ ] TalkBack/VoiceOver: "Son hücreler dolduruluyor…" ve ardından "Tebrikler, bulmaca çözüldü."

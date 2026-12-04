@@ -5,6 +5,17 @@ import { AccessibilityInfo } from 'react-native';
 let current = false;
 
 /**
+ * Son bilinen "hareketi azalt" değeri (hook dışından, ör. store'dan okumak için). Oyun ekranı
+ * açıkken tahta useReduceMotion'ı kullandığı için güncel kalır.
+ */
+export const reduceMotionNow = (): boolean => current;
+
+/** Testler için. */
+export function setReduceMotionForTests(v: boolean): void {
+  current = v;
+}
+
+/**
  * Sistemde "hareketi azalt" açık mı (Bölüm 9.4). Açıksa tüm animasyonlar kapanır. Ayar uygulama
  * açıkken değişirse anında izlenir.
  */
