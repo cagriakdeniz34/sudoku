@@ -193,19 +193,17 @@ function countIn(s: State, u: number, d: number): number {
 
 // --- Seviye 1 --------------------------------------------------------------
 
-function nakedSingle(s: State, all?: Step[]): Step | null {
+function nakedSingle(s: State): Step | null {
   for (let i = 0; i < 81; i++) {
     const m = s.cand[i];
     if (m && (m & (m - 1)) === 0) {
       const d = digitsOf(m)[0];
-      const step = makeStep('nakedSingle', {
+      return makeStep('nakedSingle', {
         placements: [{ cell: i, digit: d }],
         highlightCells: [i],
         digits: [d],
         units: [ROW(R(i)), COL(C(i)), BOX(B(i))],
       });
-      if (!all) return step;
-      all.push(step);
     }
   }
   return null;
@@ -216,18 +214,16 @@ const HIDDEN_SINGLE_ORDER = [...Array(9).keys()]
   .map(BOX)
   .concat([...Array(9).keys()].map(ROW), [...Array(9).keys()].map(COL));
 
-function hiddenSingle(s: State, all?: Step[]): Step | null {
+function hiddenSingle(s: State): Step | null {
   for (const u of HIDDEN_SINGLE_ORDER) {
     for (let d = 1; d <= 9; d++) {
       if (countIn(s, u, d) !== 1) continue;
-      const step = makeStep('hiddenSingle', {
+      return makeStep('hiddenSingle', {
         placements: [{ cell: positions(s, u, d)[0], digit: d }],
         highlightCells: UNITS[u].slice(),
         digits: [d],
         units: [u],
       });
-      if (!all) return step;
-      all.push(step);
     }
   }
   return null;
@@ -235,7 +231,7 @@ function hiddenSingle(s: State, all?: Step[]): Step | null {
 
 // --- Seviye 2 --------------------------------------------------------------
 
-function nakedSubset(s: State, k: 2 | 3, all?: Step[]): Step | null {
+function nakedSubset(s: State, k: 2 | 3): Step | null {
   for (let u = 0; u < 27; u++) {
     const unit = UNITS[u];
     const pool = unit.filter((i) => {
@@ -253,21 +249,19 @@ function nakedSubset(s: State, k: 2 | 3, all?: Step[]): Step | null {
         for (const d of digitsOf(s.cand[i] & union)) eliminations.push({ cell: i, digit: d });
       }
       if (eliminations.length) {
-        const step = makeStep(k === 2 ? 'nakedPair' : 'nakedTriple', {
+        return makeStep(k === 2 ? 'nakedPair' : 'nakedTriple', {
           eliminations,
           highlightCells: combo,
           digits: digitsOf(union),
           units: [u],
         });
-        if (!all) return step;
-        all.push(step);
       }
     }
   }
   return null;
 }
 
-function pointing(s: State, all?: Step[]): Step | null {
+function pointing(s: State): Step | null {
   for (let b = 0; b < 9; b++) {
     for (let d = 1; d <= 9; d++) {
       if (countIn(s, BOX(b), d) < 2) continue;
@@ -283,14 +277,12 @@ function pointing(s: State, all?: Step[]): Step | null {
           .filter((i) => B(i) !== b && s.cand[i] & bit(d))
           .map((cell) => ({ cell, digit: d }));
         if (eliminations.length) {
-          const step = makeStep('pointing', {
+          return makeStep('pointing', {
             eliminations,
             highlightCells: pos,
             digits: [d],
             units: [BOX(b), u],
           });
-          if (!all) return step;
-          all.push(step);
         }
       }
     }
@@ -298,7 +290,7 @@ function pointing(s: State, all?: Step[]): Step | null {
   return null;
 }
 
-function boxLine(s: State, all?: Step[]): Step | null {
+function boxLine(s: State): Step | null {
   for (let u = 0; u < 18; u++) {
     for (let d = 1; d <= 9; d++) {
       if (countIn(s, u, d) < 2) continue;
@@ -309,14 +301,12 @@ function boxLine(s: State, all?: Step[]): Step | null {
         .filter((i) => !UNITS[u].includes(i) && s.cand[i] & bit(d))
         .map((cell) => ({ cell, digit: d }));
       if (eliminations.length) {
-        const step = makeStep('boxLine', {
+        return makeStep('boxLine', {
           eliminations,
           highlightCells: pos,
           digits: [d],
           units: [u, BOX(b)],
         });
-        if (!all) return step;
-        all.push(step);
       }
     }
   }
@@ -325,7 +315,7 @@ function boxLine(s: State, all?: Step[]): Step | null {
 
 // --- Seviye 3 --------------------------------------------------------------
 
-function hiddenSubset(s: State, k: 2 | 3, all?: Step[]): Step | null {
+function hiddenSubset(s: State, k: 2 | 3): Step | null {
   for (let u = 0; u < 27; u++) {
     const where = new Map<number, number[]>();
     for (let d = 1; d <= 9; d++) {
@@ -342,14 +332,12 @@ function hiddenSubset(s: State, k: 2 | 3, all?: Step[]): Step | null {
         for (const d of digitsOf(s.cand[i] & ~keep)) eliminations.push({ cell: i, digit: d });
       }
       if (eliminations.length) {
-        const step = makeStep(k === 2 ? 'hiddenPair' : 'hiddenTriple', {
+        return makeStep(k === 2 ? 'hiddenPair' : 'hiddenTriple', {
           eliminations,
           highlightCells: cells.sort((a, b) => a - b),
           digits: ds,
           units: [u],
         });
-        if (!all) return step;
-        all.push(step);
       }
     }
   }
@@ -357,7 +345,7 @@ function hiddenSubset(s: State, k: 2 | 3, all?: Step[]): Step | null {
 }
 
 /** X-Wing (n=2) ve Swordfish (n=3): satır tabanlı, sonra sütun tabanlı. */
-function fish(s: State, n: 2 | 3, all?: Step[]): Step | null {
+function fish(s: State, n: 2 | 3): Step | null {
   const technique: Technique = n === 2 ? 'xWing' : 'swordfish';
   for (const rowsBase of [true, false]) {
     const baseUnit = rowsBase ? ROW : COL;
@@ -386,14 +374,12 @@ function fish(s: State, n: 2 | 3, all?: Step[]): Step | null {
           }
         }
         if (eliminations.length) {
-          const step = makeStep(technique, {
+          return makeStep(technique, {
             eliminations,
             highlightCells: combo.flatMap((x) => x.cells).sort((a, b) => a - b),
             digits: [d],
             units: [...baseLines.map(baseUnit), ...covers.map(coverUnit)],
           });
-          if (!all) return step;
-          all.push(step);
         }
       }
     }
@@ -403,7 +389,7 @@ function fish(s: State, n: 2 | 3, all?: Step[]): Step | null {
 
 // --- Seviye 4 --------------------------------------------------------------
 
-function xyWing(s: State, all?: Step[]): Step | null {
+function xyWing(s: State): Step | null {
   const bivalue = (i: number) => s.cand[i] !== 0 && popcount(s.cand[i]) === 2;
   for (let pivot = 0; pivot < 81; pivot++) {
     if (!bivalue(pivot)) continue;
@@ -428,13 +414,11 @@ function xyWing(s: State, all?: Step[]): Step | null {
           .filter((i) => i !== w2 && i !== pivot && PEERS[w2].includes(i) && s.cand[i] & z)
           .map((cell) => ({ cell, digit: zd }));
         if (eliminations.length) {
-          const step = makeStep('xyWing', {
+          return makeStep('xyWing', {
             eliminations,
             highlightCells: [pivot, w1, w2],
             digits: [...digitsOf(pm), zd],
           });
-          if (!all) return step;
-          all.push(step);
         }
       }
     }
@@ -443,17 +427,17 @@ function xyWing(s: State, all?: Step[]): Step | null {
 }
 
 /** Kolaydan zora deneme sırası. */
-const TECHNIQUES: [Technique, (s: State, all?: Step[]) => Step | null][] = [
+const TECHNIQUES: [Technique, (s: State) => Step | null][] = [
   ['nakedSingle', nakedSingle],
   ['hiddenSingle', hiddenSingle],
-  ['nakedPair', (s, all) => nakedSubset(s, 2, all)],
-  ['nakedTriple', (s, all) => nakedSubset(s, 3, all)],
+  ['nakedPair', (s) => nakedSubset(s, 2)],
+  ['nakedTriple', (s) => nakedSubset(s, 3)],
   ['pointing', pointing],
   ['boxLine', boxLine],
-  ['hiddenPair', (s, all) => hiddenSubset(s, 2, all)],
-  ['hiddenTriple', (s, all) => hiddenSubset(s, 3, all)],
-  ['xWing', (s, all) => fish(s, 2, all)],
-  ['swordfish', (s, all) => fish(s, 3, all)],
+  ['hiddenPair', (s) => hiddenSubset(s, 2)],
+  ['hiddenTriple', (s) => hiddenSubset(s, 3)],
+  ['xWing', (s) => fish(s, 2)],
+  ['swordfish', (s) => fish(s, 3)],
   ['xyWing', xyWing],
 ];
 
@@ -539,31 +523,6 @@ export function nextStep(values: number[], candidates?: number[]): Step | null {
   const s: State = { values: values.slice(), cand, pos: null };
   if (stuck(s) || !s.values.includes(0)) return null;
   return findStep(s);
-}
-
-/**
- * Faz 11 (akademi): verilen tablo + adaylarda bir tekniğin bulunabilen tüm örnekleri. Oyuncu
- * alıştırmada grader'ın ilk bulduğundan başka bir geçerli örneği seçmiş olabilir; cevap bu
- * listeyle karşılaştırılır. `candidates` her boş hücrenin aday maskesidir (bit d = rakam d);
- * tablodan hesaplanan adaylarla kesiştirilir (nextStep ile aynı kural).
- */
-export function findAllSteps(
-  values: number[],
-  candidates: number[] | undefined,
-  technique: Technique,
-): Step[] {
-  const cand = initialCandidates(values);
-  if (candidates) {
-    for (let i = 0; i < 81; i++) {
-      if (cand[i] && candidates[i] & ALL) cand[i] &= candidates[i];
-    }
-  }
-  const s: State = { values: values.slice(), cand, pos: null };
-  if (stuck(s)) return [];
-  const find = TECHNIQUES.find(([t]) => t === technique)![1];
-  const all: Step[] = [];
-  find(s, all);
-  return all;
 }
 
 /** Mantıkla ulaşılan (çözülmüş veya takılmış) ara durum; üretici için. */

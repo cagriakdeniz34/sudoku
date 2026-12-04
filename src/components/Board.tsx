@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import type { CellVisual } from '../academy/visual';
 import { B, C, R } from '../engine';
 import { isWrong, useGameStore } from '../store/gameStore';
 import type { Palette, ThemeStyle } from '../theme/colors';
 import { detectBoardEffect, type BoardEffect } from '../utils/feedback';
 import { useReduceMotion } from '../utils/motion';
-import { BoardGrid, boardFootprint } from './BoardGrid';
-import type { Highlight } from './Cell';
+import { Cell, type Highlight } from './Cell';
+
+const THIN = 1;
+const BASE_SHADOW = 12;
 
 interface Props {
   size: number;
@@ -19,7 +21,20 @@ interface Props {
   showErrors?: boolean;
 }
 
-export { boardFootprint };
+interface Visual {
+  value: number;
+  notes: number;
+  given: boolean;
+  error: boolean;
+  highlight: Highlight;
+  crossed: boolean;
+  markMask: number;
+  markKeep: number;
+  markStrike: number;
+}
+
+/** Tahtanın kaplayacağı toplam yükseklik (taban gölgesi dahil). */
+export const boardFootprint = (size: number): number => size + BASE_SHADOW;
 
 export function Board({
   size,
@@ -47,7 +62,10 @@ export function Board({
     });
   }, [reduceMotion, showErrors]);
 
-  const visuals = useMemo<CellVisual[]>(() => {
+  const { radius, borderOuter, borderBox } = themeStyle;
+  const cellSize = (size - borderOuter * 2 - THIN * 6 - borderBox * 2) / 9;
+
+  const visuals = useMemo<Visual[]>(() => {
     if (!game) return [];
     const sel = selected;
     const selValue = sel !== null ? game.values[sel] : 0;
@@ -87,14 +105,81 @@ export function Board({
 
   if (!game) return null;
 
+  const sep = (k: number) => (k === 2 || k === 5 ? borderBox : THIN);
+  const sepColor = (k: number) => (k === 2 || k === 5 ? colors.thick : colors.line);
+
   return (
-    <BoardGrid
-      size={size}
-      colors={colors}
-      themeStyle={themeStyle}
-      cells={visuals}
-      onPress={onPress}
-      effect={effect}
-    />
+    <View style={{ width: size, height: boardFootprint(size) }}>
+      <View
+        style={[
+          styles.shadow,
+          {
+            top: BASE_SHADOW,
+            width: size,
+            height: size,
+            backgroundColor: colors.bgShadow,
+            borderRadius: radius,
+          },
+        ]}
+      />
+      <View
+        accessibilityLabel="Sudoku tahtası"
+        style={[
+          styles.board,
+          {
+            width: size,
+            height: size,
+            borderWidth: borderOuter,
+            borderRadius: radius,
+            borderColor: colors.thick,
+            backgroundColor: colors.board,
+          },
+        ]}
+      >
+        {Array.from({ length: 9 }, (_, r) => (
+          <Fragment key={r}>
+            <View style={styles.row}>
+              {Array.from({ length: 9 }, (_, c) => {
+                const i = r * 9 + c;
+                const v = visuals[i];
+                return (
+                  <Fragment key={c}>
+                    <Cell
+                      index={i}
+                      size={cellSize}
+                      value={v.value}
+                      notes={v.notes}
+                      given={v.given}
+                      error={v.error}
+                      highlight={v.highlight}
+                      crossed={v.crossed}
+                      markMask={v.markMask}
+                      markKeep={v.markKeep}
+                      markStrike={v.markStrike}
+                      effectKind={effect?.cells.get(i)?.kind}
+                      effectDelay={effect?.cells.get(i)?.delay}
+                      effectKey={effect?.cells.has(i) ? effect.key : undefined}
+                      colors={colors}
+                      themeStyle={themeStyle}
+                      onPress={onPress}
+                    />
+                    {c < 8 ? (
+                      <View style={{ width: sep(c), backgroundColor: sepColor(c) }} />
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </View>
+            {r < 8 ? <View style={{ height: sep(r), backgroundColor: sepColor(r) }} /> : null}
+          </Fragment>
+        ))}
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  shadow: { position: 'absolute', left: 0 },
+  board: { overflow: 'hidden' },
+  row: { flexDirection: 'row' },
+});

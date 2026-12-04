@@ -11,7 +11,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useAcademyStore } from '../src/store/academyStore';
 import { useGameStore } from '../src/store/gameStore';
 import { loadPregen } from '../src/store/pregen';
 import { useSettingsStore } from '../src/store/settingsStore';
@@ -32,16 +31,10 @@ export default function RootLayout() {
   const settingsLoaded = useSettingsStore((s) => s.hydrated);
   const statsLoaded = useStatsStore((s) => s.hydrated);
   const skillsLoaded = useSkillStore((s) => s.hydrated);
-  const academyLoaded = useAcademyStore((s) => s.hydrated);
   const [gameLoaded, setGameLoaded] = useState(false);
   const colors = useColors();
   const ready =
-    (fontsLoaded || !!fontError) &&
-    settingsLoaded &&
-    statsLoaded &&
-    skillsLoaded &&
-    academyLoaded &&
-    gameLoaded;
+    (fontsLoaded || !!fontError) && settingsLoaded && statsLoaded && skillsLoaded && gameLoaded;
 
   useEffect(() => {
     void useSettingsStore.getState().load();
@@ -49,7 +42,6 @@ export default function RootLayout() {
     // İstatistikler oyun oynanmadan önce yüklenir ki sonuçlar kayıtlı verinin üstüne yazılsın.
     void useStatsStore.getState().load();
     void useSkillStore.getState().load();
-    void useAcademyStore.getState().load();
     // Kayıtlı oyun yüklenmeden menü çizilmez ki "Devam et" sonradan belirmesin.
     void useGameStore
       .getState()

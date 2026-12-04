@@ -278,7 +278,6 @@ export default function HomeScreen() {
       <View style={styles.footer}>
         <IconButton icon="📊" label="İstatistikler" onPress={() => router.push('/stats')} />
         <IconButton icon="🔑" label="Kodla oyna" onPress={() => setCodeOpen(true)} />
-        <IconButton icon="🎓" label="Akademi" onPress={() => router.push('/academy')} />
         <IconButton icon="⚙️" label="Ayarlar" onPress={() => router.push('/settings')} />
       </View>
 
@@ -318,14 +317,14 @@ const styles = StyleSheet.create({
   button: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 14 },
   buttonText: { fontFamily: fonts.black, fontSize: 20 },
   buttonSub: { fontFamily: fonts.bold, fontSize: 13, marginTop: 2 },
-  footer: { flexDirection: 'row', gap: 4, paddingHorizontal: 8 },
+  footer: { flexDirection: 'row', gap: 12 },
   iconButton: {
-    minWidth: 80,
+    minWidth: 96,
     minHeight: 64,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    paddingHorizontal: 4,
+    paddingHorizontal: 8,
   },
   icon: { fontSize: 26 },
   iconLabel: { fontFamily: fonts.bold, fontSize: 13, marginTop: 2 },

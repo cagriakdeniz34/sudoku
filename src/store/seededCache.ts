@@ -98,15 +98,6 @@ export function takeSeeded(difficulty: Difficulty, seed: number): Puzzle {
   return puzzle;
 }
 
-/**
- * Önceden bilinen bulmacayı (akademinin paketle gelen tam bulmacaları, Faz 11.3) hazır olarak
- * kaydeder; startCode onu yeniden üretmeden kullanır. Bulmaca seededPuzzle(zorluk, tohum) ile
- * aynı olmalıdır (assets/academy.json testleri bunu denetler).
- */
-export function primeSeeded(difficulty: Difficulty, seed: number, puzzle: Puzzle): void {
-  remember(seededKey(difficulty, seed), puzzle);
-}
-
 /** Testler için. */
 export function resetSeededCache(): void {
   ready.clear();

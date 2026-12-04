@@ -56,12 +56,6 @@ değil, **çözmek için gereken mantık tekniklerine** göre belirlenir.
   grafiği (takıldığın yer işaretli) ve oyununa göre 2–3 cümlelik yorum.
 - **Yetenek profili:** Her biten oyun, teknik başına başarı oranını ve ortalama süreyi günceller;
   İstatistikler → Teknikler sekmesi zayıf tekniğini gösterir.
-- **Teknik akademisi:** 11 teknik kolaydan zora bir yol olarak dizilir. Her teknikte kısa bir ders
-  (fikir, tahtada adım adım örnek, kural özeti) ve üç alıştırmalık turlar var: yerleştirme
-  tekniklerinde doğru rakamı yaz, eleme tekniklerinde silinecek adayları seç. Yanlışta ipucu,
-  ikinci yanlışta çözüm; 0–3 yıldız. Zayıf tekniğin "Sana önerilen" olarak çıkar; akıllı ipucunda
-  tekniğin adına dokununca dersi açılır. "Gerçek bulmacada dene" o tekniği gerektiren bir bulmaca
-  açar.
 - **Not modu**, otomatik notlar, geri alma (300 hamle), silgi.
 - **Hata sınırı** (3, 5 veya yok) ve hataları gösterme seçeneği.
 - **İstatistikler:** Zorluk başına oynanan/kazanılan oyun, en iyi ve ortalama süre, seriler.
@@ -103,10 +97,8 @@ src/
   utils/        Saf yardımcılar: ipucu metni, düzen hesabı, geri bildirim/animasyon olayları,
                 günlük bulmaca tarihi ve tohumu, platform farkları.
   theme/        Tema paletleri ve yazı tipi ölçüleri.
-  academy/      Teknik akademisi: yetenek yolu, ders metinleri, alıştırma denetimi (saf).
   components/   Tahta, hücre, tuş takımı, ipucu paneli, alt sayfalar.
-app/            expo-router ekranları: ana menü, oyun, istatistikler, ayarlar, akademi.
-assets/academy.json  Önceden üretilmiş alıştırma konumları ve bulmacalar (scripts/build-academy.ts).
+app/            expo-router ekranları: ana menü, oyun, istatistikler, ayarlar.
 ```
 
 - **Motor** yalnızca sayılarla çalışır ve her işlevi tohumlu bir RNG alır; bu yüzden tamamen test
@@ -134,13 +126,6 @@ npx tsc --noEmit     # tür denetimi
 npx jest             # birim testleri (motor, grader, store, yardımcılar, tema kontrastı)
 npx eslint .         # lint
 npm run benchmark    # bulmaca üretim süreleri
-```
-
-Akademinin alıştırma verisi (`assets/academy.json`) önceden üretilir ve uygulamayla birlikte gelir.
-Üretici değişirse yeniden üretin (yaklaşık bir dakika sürer; çıktı her seferinde aynıdır):
-
-```bash
-npm run build:academy
 ```
 
 ### Derleme
@@ -217,12 +202,6 @@ Turkish.
   chart over time (with your longest stall marked) and 2–3 sentences about your game.
 - **Skill profile:** Every finished game updates per-technique success rate and average time; the
   Statistics → Techniques tab shows your weakest technique.
-- **Technique academy:** the 11 techniques form a path from easy to hard. Each has a short lesson
-  (idea, a step-by-step example on the board, rule summary) and rounds of three exercises: place
-  the right digit for placement techniques, pick the candidates to remove for elimination
-  techniques. A hint after the first mistake, the solution after the second; 0–3 stars. Your
-  weakest technique is suggested first, and tapping the technique name in a smart hint opens its
-  lesson. "Try it in a real puzzle" opens a puzzle that needs that technique.
 - **Notes mode**, auto-notes, undo (300 moves), eraser.
 - **Mistake limit** (3, 5 or none) and an option to show mistakes.
 - **Statistics:** games played/won, best and average times, streaks per difficulty.
@@ -279,13 +258,6 @@ npx tsc --noEmit     # type check
 npx jest             # unit tests (engine, grader, stores, utilities, theme contrast)
 npx eslint .         # lint
 npm run benchmark    # puzzle generation timings
-```
-
-The academy's exercise data (`assets/academy.json`) is pre-generated and shipped with the app.
-Regenerate it when the generator changes (takes about a minute; the output is deterministic):
-
-```bash
-npm run build:academy
 ```
 
 ### Builds
