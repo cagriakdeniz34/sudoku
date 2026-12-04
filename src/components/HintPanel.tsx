@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useGameStore } from '../store/gameStore';
@@ -25,7 +26,8 @@ interface Props {
 
 /**
  * Akıllı ipucu açıklaması (Faz 6). Araç çubuğu ve tuş takımının yerini alır: tekniği anlatır,
- * "Rakamı yaz" ikinci basışa karşılık gelir (hak burada düşer), "Kapat" ipucunu iptal eder.
+ * başlığa dokununca tekniğin akademi dersi açılır (Faz 11.5), "Rakamı yaz" ikinci basışa karşılık
+ * gelir (hak burada düşer), "Kapat" ipucunu iptal eder.
  * Panel açıkken tahtada "neden" gösterilir: hedef hücre, engelleyen rakamlar, ✕ hücreleri ve
  * aday eleyen tekniklerde notlardaki desen/silinecek adaylar (Board). Yükseklik metne göre
  * HINT_PANEL_MIN ile maxHeight arasında değişir; yazı küçültülmez.
@@ -51,12 +53,25 @@ export function HintPanel({ maxHeight, colors, themeStyle }: Props) {
       ]}
     >
       <View style={styles.header}>
-        <Text
-          style={[styles.badge, { backgroundColor: colors.same, color: colors.ink }]}
-          numberOfLines={1}
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: '/academy/lesson/[technique]',
+              params: { technique: info.technique },
+            })
+          }
+          accessibilityRole="link"
+          accessibilityLabel={`${info.title}. Dersi aç`}
+          accessibilityHint="Akademide bu tekniğin dersini açar"
+          style={({ pressed }) => [styles.badgeButton, { opacity: pressed ? 0.7 : 1 }]}
         >
-          💡 {info.title}
-        </Text>
+          <Text
+            style={[styles.badge, { backgroundColor: colors.same, color: colors.ink }]}
+            numberOfLines={1}
+          >
+            💡 {info.title} ›
+          </Text>
+        </Pressable>
         <Pressable
           onPress={dismiss}
           hitSlop={8}
@@ -100,8 +115,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  badgeButton: { flexShrink: 1, minHeight: 44, justifyContent: 'center' },
   badge: {
-    flexShrink: 1,
     fontFamily: fonts.black,
     fontSize: 15,
     lineHeight: 20,

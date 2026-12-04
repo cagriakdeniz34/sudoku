@@ -211,7 +211,20 @@ Metinler `src/academy/lessons.ts` içinde, Türkçe, teknik başına sabit.
 - İstatistikler → Teknikler'deki "Alıştır" düğmesi doğrudan o tekniğin alıştırmasına gider.
 - Akıllı ipucu panelinde, tekniğin adına dokununca o tekniğin dersi açılır.
 
-### 11.6 Kabul kriterleri
+### 11.6 Uygulama notları
+
+- **Yol:** 11 teknik ayrı ayrı sıralanır (`src/academy/path.ts`): Tek aday → Gizli tek → Açık ikili → Gösteren ikili → Kutu–çizgi → Açık üçlü → Gizli ikili → Gizli üçlü → X-Wing → Swordfish → XY-Wing. Bir tekniğin kilidi, yoldaki önceki tekniğin en az bir turu (1 yıldız) bitince açılır. Kilit yalnızca akademi listesine uygulanır: "Sana önerilen" kartı, İstatistikler → Teknikler'deki "Alıştır" ve ipucu panelindeki ders bağlantısı doğrudan açar (zayıf teknik henüz açılmamış olabilir).
+- **Ders** (`app/academy/lesson/[technique].tsx`): Fikir → Örnek (3 kare) → Kural özeti; toplam 5 sayfa. Örnek, o tekniğin ilk alıştırma konumudur; kareler akıllı ipucunun görsel dilini kullanır (desen hücreleri, engelleyenler, ✕, vurgulu ve üstü çizili adaylar). Açıklama cümleleri ipucu metinlerinden (`explainStep`, `blockerSentence`) gelir.
+- **Alıştırma** (`src/academy/session.ts`, saf durum makinesi): Tahtada adaylar dolu gösterilir. Yerleştirme tekniklerinde hücre seçilip rakama basılır. Eleme tekniklerinde hücre seçilip silinecek adayın rakamına basılır (tekrar basınca geri alınır), sonra "Kontrol et". Küçük adaylara tek tek dokunmak telefonda zor olduğu için silme tuş takımıyla yapılır.
+- **Cevap denetimi** (`src/academy/exercise.ts`): Bir konumda tekniğin birden fazla örneği olabilir. Cevap, grader'ın bulduğu tek adımla değil, `findAllSteps` ile bulunan tüm örneklerle karşılaştırılır. Eleme cevabı bir örneğin sildikleriyle birebir aynı olmalı. Bir örneğin yalnızca bir kısmı seçildiyse "Doğru yoldasın" denir, yanlış sayılmaz. Yerleştirmede rakam çözüme uyuyor ama bu tekniğin örneği değilse ("Doğru, ama bu bir … değil") de yanlış sayılmaz.
+- **İpucu ve yıldız:** İlk yanlışta kısmi ipucu verilir: tek adayda hedefin kutusu, gizli tekte birim, eleme tekniklerinde desen hücreleri vurgulanır, cevap gösterilmez. İkinci yanlışta tam çözüm gösterilir. Turdaki toplam yanlış 0 ise 3, 1 ise 2, daha fazlaysa 1 yıldız. En iyi yıldız ve tur sayısı `sudoku:v1:academy` anahtarında saklanır. Her tur sıradaki üç konumu açar (12 konum dört turda döner).
+- **Veri** (`scripts/build-academy.ts` → `assets/academy.json`, `npm run build:academy`): Tohumlu yolla (`seededPuzzle`) tohum 1'den başlanarak bulmaca üretilir. Konum = grader yolunda tekniğin ilk kullanıldığı andaki tablo ve adaylar; her bulmacadan bir teknik için en fazla bir konum alınır. Çıktı belirlenimcidir; üretim ~40 sn sürer. Kutu–çizgi, en zor teknik olarak neredeyse hiç çıkmıyor: grader seviye 2'de önce gösteren ikiliyi ve açık üçlüyü dener, bunlar genelde daha önce bulunur. 4000 tohumda kesin eşleşen bulmaca bulunamayan teknikler, tekniği kullanan ve en zor tekniği aynı seviyede olan bulmacalarla tamamlanır. Şu an yalnızca kutu–çizgi böyle (dosyada `strict: false`).
+- **Gerçek bulmacada dene:** Tam bulmacalar tohumlu yoldan geldiği için kodları vardır. Bulmaca önbelleğe hazır olarak konur (`primeSeeded`) ve normal kodlu oyun olarak açılır. Çalışma anında üretim yapılmaz, oyun paylaşılabilir.
+- **Ortak bileşenler:** Tahta çizimi `BoardGrid`'e, tuş sırası `DigitKeys`'e ayrıldı. Oyun tahtası ve akademi aynı bileşenleri kullanır.
+- **İpucu paneli:** Başlıktaki teknik adı (›) dokunulabilir. Dokununca o tekniğin dersi açılır, oyun süresi ders ekranındayken durur.
+- **Ana menü:** Alt satıra dördüncü simge olarak "🎓 Akademi" eklendi (ana düğme sayısı artmasın diye).
+
+### 11.7 Kabul kriterleri
 
 - [ ] 11 tekniğin hepsinde ders + en az 12 alıştırma konumu var.
 - [ ] İlerleme kalıcı; teknik kilitleri doğru açılıyor.

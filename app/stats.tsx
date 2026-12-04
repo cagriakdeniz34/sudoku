@@ -1,10 +1,11 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { SheetButton } from '../src/components/SheetButton';
-import type { Difficulty } from '../src/engine';
+import type { Difficulty, Technique } from '../src/engine';
 import {
   STAT_DIFFICULTIES,
   averageTime,
@@ -58,8 +59,11 @@ const TABS: { id: Tab; label: string }[] = [
 
 /**
  * Faz 10.4 — teknik başına başarı yüzdesi ve ortalama süre; zayıf teknik vurgulu.
- * "Alıştır" düğmesi Faz 11'de (akademi) eklenecek; o zamana kadar gizli.
+ * Faz 11.5: zayıf tekniğin yanındaki "Alıştır" doğrudan akademideki alıştırmasına gider.
  */
+const practice = (t: Technique) =>
+  router.push({ pathname: '/academy/practice/[technique]', params: { technique: t } });
+
 function TechniquesPanel() {
   const colors = useColors();
   const { radius } = useThemeStyle();
@@ -78,6 +82,14 @@ function TechniquesPanel() {
             ? `${TECHNIQUE_NAMES[weak]}: hata, ipucu ve süre birlikte bakıldığında en çok zorlandığın teknik.`
             : `Henüz yeterli veri yok. Teknikler en az ${MIN_SEEN} kez görüldükçe burada karşılaştırılır.`}
         </Text>
+        {weak ? (
+          <View style={styles.practice}>
+            <SheetButton
+              label={`Alıştır: ${TECHNIQUE_NAMES[weak]}`}
+              onPress={() => practice(weak)}
+            />
+          </View>
+        ) : null}
       </View>
 
       <View style={card}>
@@ -375,6 +387,7 @@ const styles = StyleSheet.create({
   dailyTitle: { fontFamily: fonts.black, fontSize: 16 },
   dailyText: { fontFamily: fonts.bold, fontSize: 14 },
   small: { fontFamily: fonts.bold, fontSize: 12 },
+  practice: { marginTop: 8 },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 4 },
 });

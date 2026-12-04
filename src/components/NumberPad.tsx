@@ -32,25 +32,63 @@ export function NumberPad({ width, colors, themeStyle, hideCompletedDigits = tru
     [game],
   );
 
+  return (
+    <DigitKeys
+      width={width}
+      colors={colors}
+      themeStyle={themeStyle}
+      onPress={input}
+      faint={noteMode}
+      sub={(d) => String(remaining[d - 1])}
+      hidden={(d) => hideCompletedDigits && remaining[d - 1] === 0}
+      label={(d) => `${d}, ${remaining[d - 1]} tane kaldı`}
+      hint={noteMode ? 'Seçili hücreye not olarak ekler veya kaldırır' : undefined}
+    />
+  );
+}
+
+interface KeysProps {
+  width: number;
+  colors: Palette;
+  themeStyle: ThemeStyle;
+  onPress: (d: number) => void;
+  /** Rakamlar soluk (not modu) gösterilsin mi. */
+  faint?: boolean;
+  /** Rakamın altındaki küçük yazı. */
+  sub?: (d: number) => string;
+  hidden?: (d: number) => boolean;
+  label?: (d: number) => string;
+  hint?: string;
+}
+
+/** 1–9 tuş sırası (oyun tuş takımı ve akademi alıştırmaları ortak kullanır). */
+export function DigitKeys({
+  width,
+  colors,
+  themeStyle,
+  onPress,
+  faint = false,
+  sub,
+  hidden: isHidden,
+  label,
+  hint,
+}: KeysProps) {
   const keyWidth = (width - GAP * 8) / 9;
   const shadow = KEY_SHADOW[themeStyle.keyShadow];
   const radius = themeStyle.radius;
 
   return (
     <View style={[styles.row, { width }]}>
-      {DIGITS.map((d, k) => {
-        const left = remaining[k];
-        const hidden = hideCompletedDigits && left === 0;
+      {DIGITS.map((d) => {
+        const hidden = isHidden?.(d) ?? false;
         return (
           <Pressable
             key={d}
             disabled={hidden}
-            onPress={() => input(d)}
+            onPress={() => onPress(d)}
             accessibilityRole="button"
-            accessibilityLabel={`${d}, ${left} tane kaldı`}
-            accessibilityHint={
-              noteMode ? 'Seçili hücreye not olarak ekler veya kaldırır' : undefined
-            }
+            accessibilityLabel={label ? label(d) : String(d)}
+            accessibilityHint={hint}
             accessibilityElementsHidden={hidden}
             importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
             style={{
@@ -81,16 +119,18 @@ export function NumberPad({ width, colors, themeStyle, hideCompletedDigits = tru
                   style={[
                     styles.digit,
                     {
-                      color: noteMode ? colors.note : colors.user,
+                      color: faint ? colors.note : colors.user,
                       fontFamily: userFont(themeStyle),
                     },
                   ]}
                 >
                   {d}
                 </Text>
-                <Text allowFontScaling={false} style={[styles.count, { color: colors.note }]}>
-                  {left}
-                </Text>
+                {sub ? (
+                  <Text allowFontScaling={false} style={[styles.count, { color: colors.note }]}>
+                    {sub(d)}
+                  </Text>
+                ) : null}
               </View>
             )}
           </Pressable>

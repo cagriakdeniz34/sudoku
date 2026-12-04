@@ -12,6 +12,8 @@ export const KEYS = {
   weekly: 'sudoku:v1:weekly',
   /** Teknik başına yetenek profili (Faz 10.4). */
   skills: 'sudoku:v1:skills',
+  /** Teknik akademisi ilerlemesi (Faz 11). */
+  academy: 'sudoku:v1:academy',
 } as const;
 
 const DAILY_PREFIX = 'sudoku:v1:daily:';

@@ -167,6 +167,8 @@ export interface HintMark {
 }
 
 export interface HintInfo {
+  /** Anlatılan teknik (başlığa dokununca akademideki dersi açılır, Faz 11.5). */
+  technique: Technique;
   title: string;
   text: string;
   /** Vurgulanacak desen hücreleri. */
@@ -223,6 +225,7 @@ export function describeHint(chain: HintChain): HintInfo {
   if (chain.eliminations.length === 0) {
     return {
       ...common,
+      technique: p.technique,
       title: TECHNIQUE_NAMES[p.technique],
       text: `${explainStep(p)} ${why}`,
       cells: p.highlightCells,
@@ -236,6 +239,7 @@ export function describeHint(chain: HintChain): HintInfo {
   const key = chain.eliminations[k];
   return {
     ...common,
+    technique: key.technique,
     title: TECHNIQUE_NAMES[key.technique],
     text: `${cap(explainStep(key))} Bu sayede hedef hücreye yalnızca ${digit} gelebilir. ${why}`,
     cells: key.highlightCells,
