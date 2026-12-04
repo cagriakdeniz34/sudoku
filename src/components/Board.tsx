@@ -46,8 +46,10 @@ export function Board({
 }: Props) {
   const game = useGameStore((s) => s.game);
   const selected = useGameStore((s) => s.selected);
-  const select = useGameStore((s) => s.select);
+  const tapCell = useGameStore((s) => s.tapCell);
   const hintInfo = useGameStore((s) => s.hintInfo);
+  // Sayı kilidi: kilitli sayının tahtadaki tüm örnekleri vurgulanır (ipucu açıkken devre dışı).
+  const lockedDigit = useGameStore((s) => (s.lockMode ? s.lockedDigit : null));
   const reduceMotion = useReduceMotion();
 
   // Bölüm 9.4: store değişikliklerinden animasyon olayı çıkarılır; hareketi azalt açıksa yok.
@@ -68,7 +70,9 @@ export function Board({
   const visuals = useMemo<Visual[]>(() => {
     if (!game) return [];
     const sel = selected;
-    const selValue = sel !== null ? game.values[sel] : 0;
+    // Kilit açıksa "aynı sayı" vurgusu kilitli sayıya göre yapılır (ayardan bağımsız).
+    const selValue = lockedDigit ?? (sel !== null ? game.values[sel] : 0);
+    const sameOn = lockedDigit !== null || highlightSameDigits;
     // İpucu açıkken normal vurgular kapanır; yalnızca "neden"i anlatan katman gösterilir:
     // hedef hücre, engelleyen rakamlar, desen hücreleri, ✕ hücreleri ve aday katmanı.
     const hintCells = hintInfo ? new Set(hintInfo.cells) : null;
@@ -81,10 +85,14 @@ export function Board({
         if (i === hintInfo.cell) highlight = 'hintTarget';
         else if (blockers.has(i)) highlight = 'blocker';
         else if (hintCells.has(i)) highlight = 'hint';
-      } else if (sel !== null) {
+      } else if (sel !== null || lockedDigit !== null) {
         if (i === sel) highlight = 'selected';
-        else if (highlightSameDigits && selValue !== 0 && value === selValue) highlight = 'same';
-        else if (highlightPeers && (R(i) === R(sel) || C(i) === C(sel) || B(i) === B(sel)))
+        else if (sameOn && selValue !== 0 && value === selValue) highlight = 'same';
+        else if (
+          highlightPeers &&
+          sel !== null &&
+          (R(i) === R(sel) || C(i) === C(sel) || B(i) === B(sel))
+        )
           highlight = 'peer';
       }
       return {
@@ -99,9 +107,9 @@ export function Board({
         markStrike: marks.get(i)?.strike ?? 0,
       };
     });
-  }, [game, selected, hintInfo, highlightPeers, highlightSameDigits, showErrors]);
+  }, [game, selected, hintInfo, lockedDigit, highlightPeers, highlightSameDigits, showErrors]);
 
-  const onPress = useCallback((i: number) => select(i), [select]);
+  const onPress = useCallback((i: number) => tapCell(i), [tapCell]);
 
   if (!game) return null;
 

@@ -57,6 +57,8 @@ değil, **çözmek için gereken mantık tekniklerine** göre belirlenir.
 - **Yetenek profili:** Her biten oyun, teknik başına başarı oranını ve ortalama süreyi günceller;
   İstatistikler → Teknikler sekmesi zayıf tekniğini gösterir.
 - **Not modu**, otomatik notlar, geri alma (300 hamle), silgi.
+- **Sayı kilidi:** 🔒 Kilit açıkken bir sayı seç, sonra hücrelere dokunarak yaz (not modunda not
+  olarak); aynı sayıya tekrar dokunmak kaldırır. Web'de `L` tuşu.
 - **Hata sınırı** (3, 5 veya yok) ve hataları gösterme seçeneği.
 - **İstatistikler:** Zorluk başına oynanan/kazanılan oyun, en iyi ve ortalama süre, seriler.
 - **Dört tema** (Lavanta sis, Adaçayı, Kum ve şeftali, Klasik mavi), açık/koyu görünüm. Tüm renkler
@@ -203,6 +205,8 @@ Turkish.
 - **Skill profile:** Every finished game updates per-technique success rate and average time; the
   Statistics → Techniques tab shows your weakest technique.
 - **Notes mode**, auto-notes, undo (300 moves), eraser.
+- **Number lock:** with 🔒 Lock on, pick a digit and tap cells to place it (as a note in notes
+  mode); tapping the same digit again removes it. `L` toggles it on the web.
 - **Mistake limit** (3, 5 or none) and an option to show mistakes.
 - **Statistics:** games played/won, best and average times, streaks per difficulty.
 - **Four themes** with light/dark modes; every color pair is covered by a contrast test.
@@ -275,3 +279,26 @@ Source: GitHub Actions**.
 
 [MIT](LICENSE) © 2026 Çağrı Akdeniz. You may use, modify and distribute the code as long as the
 copyright and license notice are kept.
+
+## Sayı kilidi
+
+Hazırlık: Ayarlar → "Oto not" açık olsun (araç çubuğunda altı düğme) ve küçük ekranlı bir telefon kullan.
+
+- [ ] Araç çubuğunda Not'un yanında "🔒 Kilit" var; altı düğme taşmadan sığıyor, yazılar okunuyor.
+- [ ] Kilit'e bas: düğme vurgulu, etiket "Kilit: ?". Boş hücreye dokun: hücre seçiliyor ve kısa
+      süre "Önce bir sayı seç" görünüyor.
+- [ ] Tuş takımında 5'e bas: 5 tuşu dolu renkli ve çerçeveli, altında 🔒; tahtadaki tüm 5'ler
+      vurgulu; etiket "Kilit: 5".
+- [ ] Boş hücrelere dokun: 5 yazılıyor; doğruysa pop animasyonu ve hafif titreşim, yanlışsa
+      titreme, hata sayacı artıyor (3 hatada oyun bitiyor).
+- [ ] Yanlış 5'e tekrar dokun: siliniyor. Verilen bir hücreye ya da doğru yerleşmiş hücreye
+      dokunmak hiçbir şey değiştirmiyor.
+- [ ] 7'ye bas: kilit 7'ye geçiyor. Kilit düğmesine bas: mod kapanıyor, tuşlar normal yazıyor.
+- [ ] Not modu + kilit: dokunmak 7'yi not olarak ekliyor, tekrar dokunmak kaldırıyor.
+- [ ] Geri al: kilitle yazılan hamle geri alınıyor, kilit açık kalıyor.
+- [ ] Bir sayının son eksiğini kilitle yaz: kilit kendiliğinden kapanıyor.
+- [ ] Kilit açıkken ipucuna bas: panel açılıyor; tahtaya dokunmak yazmıyor, paneli kapatıyor;
+      sonra kilit yine çalışıyor.
+- [ ] TalkBack/VoiceOver: "Sayı kilidi açık, 5 kilitli", kapanınca "Sayı kilidi kapalı",
+      kendiliğinden kapanınca "… hepsi yerleşti" duyuruluyor.
+- [ ] Web: klavyede L kilidi açıp kapatıyor; "Kodla oyna" alanında yazarken etkilemiyor.

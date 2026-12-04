@@ -24,6 +24,7 @@ import {
 } from '../storage/persist';
 import { dailySeed, localDateKey, parseDateKey } from '../utils/daily';
 import { sanitizeName, type DuelOpponent } from '../utils/duel';
+import { GENITIVE } from '../utils/feedback';
 import { describeHint, type HintInfo } from '../utils/hintText';
 import { WEEKLY_DIFFICULTY, isWeekKey, isoWeekKey, weeklySeed } from '../utils/weekly';
 import { takeDaily } from './dailyCache';
@@ -265,6 +266,15 @@ interface GameStore {
   hintInfo: HintInfo | null;
   /** Son biten oyun yeni bir en iyi süre rekoru mu (sonuç sayfası rozeti için). */
   newRecord: boolean;
+  /**
+   * Sayı kilidi: açıkken tuş takımı sayı seçer (kilitler), hücreye dokunmak kilitli sayıyı
+   * o hücreye yazar. Kaydedilmez; yeni oyunda kapanır.
+   */
+  lockMode: boolean;
+  /** Kilitli sayı (1–9); kilit açık ama sayı seçilmediyse null. */
+  lockedDigit: number | null;
+  /** Kısa süre gösterilen bildirim ("Önce bir sayı seç"); id her bildirimde artar. */
+  notice: { text: string; id: number } | null;
 
   /** seed verilirse bulmaca o tohumdan üretilir; yoksa önceden üretim önbelleğinden alınır. */
   newGame(difficulty: Difficulty, seed?: number): void;
@@ -298,6 +308,16 @@ interface GameStore {
   /** Açık ipucu açıklamasını kapatır. */
   dismissHint(): void;
   toggleNoteMode(): void;
+  /** Sayı kilidini açar/kapatır (kapatınca kilitli sayı da bırakılır). */
+  toggleLock(): void;
+  /** Tuş takımı: kilit açıksa sayıyı kilitler (veya kilidi o sayıya taşır), değilse input. */
+  pressKey(digit: number): void;
+  /**
+   * Tahtada hücreye dokunma. Kilit açık ve sayı seçiliyse kilitli sayıyı yazar (not modunda not
+   * olarak); hücrede aynı yanlış rakam (not modunda aynı not) varsa kaldırır. Verilen ve doğru
+   * hücreler etkilenmez. İpucu paneli açıkken kilit devre dışıdır: normal seçim yapılır.
+   */
+  tapCell(i: CellIndex): void;
   /** Tüm boş hücrelere geçerli adayları yazar; oyunu "yardımlı" işaretler (Bölüm 4.5). */
   autoNotes(): void;
   /** Oyun ekranı görünürken süreyi başlatır (duraklatılmışsa başlatmaz). */
@@ -380,6 +400,9 @@ const freshState = (game: GameState) => ({
   game,
   selected: null,
   noteMode: false,
+  lockMode: false,
+  lockedDigit: null,
+  notice: null,
   paused: false,
   history: [] as HistoryEntry[],
   runningSince: null,
@@ -477,6 +500,67 @@ export const useGameStore = create<GameStore>()((set, get) => {
     set({ ...freshState(next), parked: others });
   };
 
+  let noticeId = 0;
+  const showNotice = (text: string) => set({ notice: { text, id: ++noticeId } });
+
+  /**
+   * Hücreye rakam ya da not yazar (tuş takımı ve sayı kilidi ortak kullanır). `also.selected`
+   * verilirse seçim aynı güncellemede değişir (tek titreşim, tek duyuru).
+   */
+  const inputAt = (
+    i: CellIndex,
+    digit: number,
+    noteMode: boolean,
+    also: { selected?: CellIndex } = {},
+  ) => {
+    const g = canPlay();
+    if (!g) return;
+    if (digit < 1 || digit > 9 || isLocked(g, i)) {
+      if (also.selected !== undefined) set({ selected: also.selected, hintInfo: null });
+      return;
+    }
+
+    if (noteMode) {
+      const values = g.values.slice();
+      const notes = g.notes.slice();
+      if (values[i] !== 0) {
+        // Yanlış rakam varken not girilirse rakam silinir, not eklenir.
+        values[i] = 0;
+        notes[i] = noteBit(digit);
+      } else {
+        notes[i] ^= noteBit(digit);
+      }
+      commit(g, values, notes, {}, also, { kind: 'not', cell: i, digit });
+      return;
+    }
+
+    if (g.values[i] === digit) return; // aynı yanlış rakam tekrar sayılmaz
+    const values = g.values.slice();
+    const notes = g.notes.slice();
+    values[i] = digit;
+    notes[i] = 0;
+    const correct = digit === g.solution[i];
+    const move = { kind: 'yaz' as const, cell: i, digit, correct };
+    if (correct) {
+      clearPeerNotes(notes, i, digit);
+      commit(g, values, notes, {}, also, move);
+    } else {
+      commit(g, values, notes, { mistakes: g.mistakes + 1 }, also, move);
+    }
+  };
+
+  /** Hücreyi siler (silgi ve sayı kilidi ortak kullanır). */
+  const eraseAt = (i: CellIndex, also: { selected?: CellIndex } = {}) => {
+    const g = canPlay();
+    if (!g || isLocked(g, i)) return;
+    if (g.values[i] === 0 && g.notes[i] === 0) return;
+    const values = g.values.slice();
+    const notes = g.notes.slice();
+    values[i] = 0;
+    notes[i] = 0;
+    commit(g, values, notes, {}, also, { kind: 'sil', cell: i });
+  };
+
   return {
     game: null,
     parked: [],
@@ -487,6 +571,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     runningSince: null,
     hintInfo: null,
     newRecord: false,
+    lockMode: false,
+    lockedDigit: null,
+    notice: null,
 
     newGame(difficulty, seed) {
       // Yarım bırakılan normal oyun yalnızca silinir; istatistiğe işlenmez (Bölüm 12). Süren
@@ -623,50 +710,59 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     input(digit) {
-      const g = canPlay();
-      const { selected: i, noteMode } = get();
-      if (!g || i === null) return;
-      if (digit < 1 || digit > 9 || isLocked(g, i)) return;
-
-      if (noteMode) {
-        const values = g.values.slice();
-        const notes = g.notes.slice();
-        if (values[i] !== 0) {
-          // Yanlış rakam varken not girilirse rakam silinir, not eklenir.
-          values[i] = 0;
-          notes[i] = noteBit(digit);
-        } else {
-          notes[i] ^= noteBit(digit);
-        }
-        commit(g, values, notes, {}, {}, { kind: 'not', cell: i, digit });
-        return;
-      }
-
-      if (g.values[i] === digit) return; // aynı yanlış rakam tekrar sayılmaz
-      const values = g.values.slice();
-      const notes = g.notes.slice();
-      values[i] = digit;
-      notes[i] = 0;
-      const correct = digit === g.solution[i];
-      const move = { kind: 'yaz' as const, cell: i, digit, correct };
-      if (correct) {
-        clearPeerNotes(notes, i, digit);
-        commit(g, values, notes, {}, {}, move);
-      } else {
-        commit(g, values, notes, { mistakes: g.mistakes + 1 }, {}, move);
-      }
+      const i = get().selected;
+      if (i === null) return;
+      inputAt(i, digit, get().noteMode);
     },
 
     erase() {
-      const g = canPlay();
       const i = get().selected;
-      if (!g || i === null || isLocked(g, i)) return;
-      if (g.values[i] === 0 && g.notes[i] === 0) return;
-      const values = g.values.slice();
-      const notes = g.notes.slice();
-      values[i] = 0;
-      notes[i] = 0;
-      commit(g, values, notes, {}, {}, { kind: 'sil', cell: i });
+      if (i === null) return;
+      eraseAt(i);
+    },
+
+    toggleLock() {
+      if (get().lockMode) set({ lockMode: false, lockedDigit: null });
+      else set({ lockMode: true, lockedDigit: null });
+    },
+
+    pressKey(digit) {
+      const { lockMode, game } = get();
+      if (!lockMode) return get().input(digit);
+      if (!canPlay() || digit < 1 || digit > 9) return;
+      if (game && remainingCount(game, digit) === 0) {
+        showNotice(`${GENITIVE[digit]} hepsi yerleşti.`);
+        return;
+      }
+      set({ lockedDigit: digit });
+    },
+
+    tapCell(i) {
+      const { lockMode, lockedDigit, hintInfo, noteMode } = get();
+      // İpucu paneli açıkken kilit geçici olarak devre dışı: normal seçim (paneli kapatır).
+      if (!lockMode || hintInfo) return get().select(i);
+      const g = canPlay();
+      if (!g) return get().select(i);
+      if (lockedDigit === null) {
+        get().select(i);
+        showNotice('Önce bir sayı seç');
+        return;
+      }
+      if (isLocked(g, i)) return get().select(i); // verilen ve doğru hücreler etkilenmez
+      const d = lockedDigit;
+      const same = noteMode
+        ? g.values[i] === d || (g.values[i] === 0 && hasNote(g.notes[i], d))
+        : g.values[i] === d;
+      if (same) {
+        if (noteMode && g.values[i] === 0)
+          inputAt(i, d, true, { selected: i }); // notu kaldır
+        else eraseAt(i, { selected: i });
+      } else {
+        inputAt(i, d, noteMode, { selected: i });
+      }
+      // Kilitli sayının 9'u da yerleştiyse kilit kendiliğinden kapanır.
+      const after = get().game;
+      if (after && remainingCount(after, d) === 0) set({ lockMode: false, lockedDigit: null });
     },
 
     undo() {

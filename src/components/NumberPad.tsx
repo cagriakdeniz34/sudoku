@@ -24,8 +24,10 @@ interface Props {
 
 export function NumberPad({ width, colors, themeStyle, hideCompletedDigits = true }: Props) {
   const game = useGameStore((s) => s.game);
-  const input = useGameStore((s) => s.input);
+  const pressKey = useGameStore((s) => s.pressKey);
   const noteMode = useGameStore((s) => s.noteMode);
+  const lockMode = useGameStore((s) => s.lockMode);
+  const lockedDigit = useGameStore((s) => (s.lockMode ? s.lockedDigit : null));
 
   const remaining = useMemo(
     () => (game ? DIGITS.map((d) => remainingCount(game, d)) : DIGITS.map(() => 9)),
@@ -41,16 +43,23 @@ export function NumberPad({ width, colors, themeStyle, hideCompletedDigits = tru
       {DIGITS.map((d, k) => {
         const left = remaining[k];
         const hidden = hideCompletedDigits && left === 0;
+        // Kilitli sayının tuşu belirgin: dolu "seçili" zemin ve kalın çerçeve.
+        const locked = lockedDigit === d;
         return (
           <Pressable
             key={d}
             disabled={hidden}
-            onPress={() => input(d)}
+            onPress={() => pressKey(d)}
             accessibilityRole="button"
-            accessibilityLabel={`${d}, ${left} tane kaldı`}
+            accessibilityLabel={`${d}, ${left} tane kaldı${locked ? ', kilitli' : ''}`}
             accessibilityHint={
-              noteMode ? 'Seçili hücreye not olarak ekler veya kaldırır' : undefined
+              lockMode
+                ? `${d} sayısını kilitler; sonra hücrelere dokunarak yazılır`
+                : noteMode
+                  ? 'Seçili hücreye not olarak ekler veya kaldırır'
+                  : undefined
             }
+            accessibilityState={{ selected: locked, disabled: hidden }}
             accessibilityElementsHidden={hidden}
             importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
             style={{
@@ -69,7 +78,9 @@ export function NumberPad({ width, colors, themeStyle, hideCompletedDigits = tru
                   {
                     height: PAD_HEIGHT - shadow.depth,
                     borderRadius: radius,
-                    backgroundColor: colors.board,
+                    backgroundColor: locked ? colors.selected : colors.board,
+                    borderWidth: locked ? 2 : 0,
+                    borderColor: colors.thick,
                     // Soft temada yarı saydam gövde, alttaki bgShadow ile hafifçe kararır.
                     opacity: pressed ? shadow.pressedOpacity : 1,
                     transform: [{ translateY: pressed ? shadow.press : 0 }],
@@ -81,15 +92,18 @@ export function NumberPad({ width, colors, themeStyle, hideCompletedDigits = tru
                   style={[
                     styles.digit,
                     {
-                      color: noteMode ? colors.note : colors.user,
+                      color: locked ? colors.selectedInk : noteMode ? colors.note : colors.user,
                       fontFamily: userFont(themeStyle),
                     },
                   ]}
                 >
                   {d}
                 </Text>
-                <Text allowFontScaling={false} style={[styles.count, { color: colors.note }]}>
-                  {left}
+                <Text
+                  allowFontScaling={false}
+                  style={[styles.count, { color: locked ? colors.selectedInk : colors.note }]}
+                >
+                  {locked ? '🔒' : left}
                 </Text>
               </View>
             )}

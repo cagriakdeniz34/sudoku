@@ -18,7 +18,8 @@ import { useColors, useThemeStyle } from '../src/theme/colors';
 import { fonts } from '../src/theme/typography';
 import { gameLayout } from '../src/utils/gameLayout';
 import { useGameHaptics } from '../src/utils/haptics';
-import { frameWidth } from '../src/utils/platform';
+import { IS_WEB, frameWidth } from '../src/utils/platform';
+import { useToast } from '../src/utils/useToast';
 
 const GAP = 14;
 /** Araç çubuğu + tuş takımı bloğunun yüksekliği. */
@@ -41,6 +42,11 @@ export default function GameScreen() {
   const showAutoNotes = useSettingsStore((s) => s.autoNotes);
   const hintOpen = useGameStore((s) => s.hintInfo !== null);
   const hasDuel = useGameStore((s) => !!s.game?.duel);
+  const notice = useGameStore((s) => s.notice);
+  const [toast, showToast] = useToast(1800);
+  useEffect(() => {
+    if (notice) showToast(notice.text);
+  }, [notice, showToast]);
   const [codeOpen, setCodeOpen] = useState(false);
   // Başlığın altındaki alanın ölçülen yüksekliği (ilk karede tahmin kullanılır).
   const [measuredBody, setMeasuredBody] = useState(0);
@@ -65,6 +71,23 @@ export default function GameScreen() {
       }
     });
     return () => sub.remove();
+  }, []);
+
+  // Web: klavyeden "L" sayı kilidini açar/kapatır (yazı alanındayken ve kısayol tuşlarıyla değil).
+  useEffect(() => {
+    if (!IS_WEB || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable))
+        return;
+      if (e.key === 'l' || e.key === 'L') {
+        const s = useGameStore.getState();
+        if (s.game?.status === 'playing' && !s.paused) s.toggleLock();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
 
   const goMenu = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -170,6 +193,20 @@ export default function GameScreen() {
         </View>
       </View>
 
+      {toast ? (
+        <View
+          pointerEvents="none"
+          style={[styles.toastWrap, { top: insets.top + HEADER_HEIGHT + 8 }]}
+        >
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.toast, { backgroundColor: colors.ink, color: colors.board }]}
+          >
+            {toast}
+          </Text>
+        </View>
+      ) : null}
+
       <CodeSheet visible={codeOpen} onClose={() => setCodeOpen(false)} />
       <ResultSheet
         mistakeLimit={mistakeLimit}
@@ -191,4 +228,13 @@ const styles = StyleSheet.create({
   message: { fontFamily: fonts.bold, fontSize: 16, textAlign: 'center' },
   button: { paddingHorizontal: 28, paddingVertical: 14, borderRadius: 12 },
   buttonText: { fontFamily: fonts.black, fontSize: 18 },
+  toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  toast: {
+    fontFamily: fonts.black,
+    fontSize: 15,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
 });

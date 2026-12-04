@@ -14,6 +14,7 @@ interface ToolProps {
   disabled?: boolean;
   badge?: number;
   colors: Palette;
+  accessibilityLabel?: string;
   accessibilityHint?: string;
 }
 
@@ -25,6 +26,7 @@ function Tool({
   disabled,
   badge,
   colors,
+  accessibilityLabel,
   accessibilityHint,
 }: ToolProps) {
   return (
@@ -32,7 +34,7 @@ function Tool({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled, selected: active }}
       style={({ pressed }) => [
@@ -46,6 +48,7 @@ function Tool({
       <View>
         <Text
           allowFontScaling={false}
+          numberOfLines={1}
           style={[styles.icon, { color: active ? colors.selectedInk : colors.onBg }]}
         >
           {icon}
@@ -63,6 +66,9 @@ function Tool({
       </View>
       <Text
         allowFontScaling={false}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
         style={[styles.label, { color: active ? colors.selectedInk : colors.onBg }]}
       >
         {label}
@@ -87,6 +93,9 @@ export function Toolbar({ colors, showAutoNotes = false }: ToolbarProps) {
   const hintsLeft = useGameStore((s) => s.game?.hintsLeft ?? 0);
   const paused = useGameStore((s) => s.paused);
   const autoNotes = useGameStore((s) => s.autoNotes);
+  const lockMode = useGameStore((s) => s.lockMode);
+  const lockedDigit = useGameStore((s) => s.lockedDigit);
+  const toggleLock = useGameStore((s) => s.toggleLock);
 
   return (
     <View style={styles.row}>
@@ -98,6 +107,20 @@ export function Toolbar({ colors, showAutoNotes = false }: ToolbarProps) {
         onPress={toggleNoteMode}
         active={noteMode}
         colors={colors}
+      />
+      <Tool
+        icon="🔒"
+        label={lockMode ? `Kilit: ${lockedDigit ?? '?'}` : 'Kilit'}
+        onPress={toggleLock}
+        active={lockMode}
+        disabled={paused}
+        colors={colors}
+        accessibilityLabel={
+          lockMode
+            ? `Sayı kilidi açık${lockedDigit ? `, ${lockedDigit} kilitli` : ', sayı seçilmedi'}`
+            : 'Sayı kilidi'
+        }
+        accessibilityHint="Açıkken bir sayı seç, sonra hücrelere dokunarak yaz. Web'de L tuşu."
       />
       <Tool
         icon="💡"
@@ -123,8 +146,16 @@ export function Toolbar({ colors, showAutoNotes = false }: ToolbarProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', height: TOOLBAR_HEIGHT, gap: 6 },
-  tool: { flex: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', height: TOOLBAR_HEIGHT, gap: 4 },
+  // minWidth 0: altı düğmede (Oto not açık) küçük ekranda bile eşit paylaşılsın, taşmasın.
+  tool: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
   icon: { fontSize: 24, fontFamily: fonts.bold, textAlign: 'center' },
   label: { fontSize: 12, fontFamily: fonts.bold, marginTop: 2 },
   badge: {

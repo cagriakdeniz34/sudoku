@@ -128,6 +128,42 @@ export function detectBoardEffect(
   return { cells };
 }
 
+/** Rakamın ilgi hâli eki: "5'in", "6'nın", "9'un". */
+export const GENITIVE: Record<number, string> = {
+  1: "1'in",
+  2: "2'nin",
+  3: "3'ün",
+  4: "4'ün",
+  5: "5'in",
+  6: "6'nın",
+  7: "7'nin",
+  8: "8'in",
+  9: "9'un",
+};
+
+interface LockState {
+  lockMode: boolean;
+  lockedDigit: number | null;
+  game: GameState | null;
+}
+
+/**
+ * Sayı kilidi duyurusu: kilit açılınca, sayı değişince ve kapanınca. Kilitli sayının hepsi
+ * yerleşip kilit kendiliğinden kapandıysa bu da söylenir. Değişiklik yoksa null.
+ */
+export function lockAnnouncement(prev: LockState, next: LockState): string | null {
+  if (prev.lockMode === next.lockMode && prev.lockedDigit === next.lockedDigit) return null;
+  if (!next.lockMode) {
+    const d = prev.lockedDigit;
+    const g = next.game;
+    const done =
+      d !== null && g && g.values.filter((v, i) => v === d && g.solution[i] === d).length === 9;
+    return done ? `${GENITIVE[d!]} hepsi yerleşti, sayı kilidi kapandı.` : 'Sayı kilidi kapalı.';
+  }
+  if (next.lockedDigit === null) return 'Sayı kilidi açık, bir sayı seç.';
+  return `Sayı kilidi açık, ${next.lockedDigit} kilitli.`;
+}
+
 const GROUP_NAMES = { r: 'satır', c: 'sütun', b: 'kutu' } as const;
 
 /**

@@ -4,7 +4,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import { useGameStore } from '../store/gameStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { announcementFor, detectFeedback, type FeedbackEvent } from './feedback';
+import { announcementFor, detectFeedback, lockAnnouncement, type FeedbackEvent } from './feedback';
 import { HAPTICS_SUPPORTED } from './platform';
 
 /**
@@ -42,6 +42,11 @@ export function useGameHaptics(): void {
   useEffect(
     () =>
       useGameStore.subscribe((s, prev) => {
+        const lock = lockAnnouncement(prev, s);
+        if (lock) AccessibilityInfo.announceForAccessibility(lock);
+        if (s.notice && s.notice !== prev.notice) {
+          AccessibilityInfo.announceForAccessibility(s.notice.text);
+        }
         if (s.selected !== prev.selected && s.selected !== null && s.game === prev.game) {
           playHaptic('select');
           return;
