@@ -90,4 +90,11 @@ için aynı anda https://cagriakdeniz34.github.io/sudoku/ adresini bilgisayarda 
 - [ ] Kodlu, günlük ve haftalık oyunlar da profile işleniyor (oyun sonrası hücre sayıları artıyor).
 - [ ] Sekme satırında altı sekme (Kolay … Teknikler) küçük ekranda taşmadan sığıyor.
 - [ ] "İstatistikleri sıfırla" profili de siliyor.
-- [ ] "Alıştır" düğmesi henüz görünmüyor (Faz 11'de gelecek).
+- [ ] Teknikler sekmesinde "Alıştır" düğmesi yok (Faz 11 teknik akademisi kaldırıldı).
+
+## Faz 11 — Teknik akademisi (kaldırıldı)
+
+Faz 11 geri alındı; test edilecek ekran yok. Kaldırıldığını doğrulamak için:
+- [ ] Ana menünün alt satırında yalnızca üç simge var (İstatistikler, Kodla oyna, Ayarlar); 🎓 Akademi yok.
+- [ ] Oyunda akıllı ipucu panelinin başlığı (💡 Teknik) dokunulabilir değil, "›" işareti yok.
+- [ ] İstatistikler → Teknikler sekmesi ve sonuç sayfasındaki "Analiz" bölümü (Faz 10) çalışıyor.

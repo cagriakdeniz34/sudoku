@@ -9,10 +9,10 @@
 |---|---|---|
 | 9 | Bulmaca kodu, düello ve haftalık turnuva | Tohumlu üretim |
 | 10 | Oyun sonu analizi ve yetenek profili | Grader |
-| 11 | Teknik akademisi | Grader + Faz 10 profili |
+| 11 | ~~Teknik akademisi~~ — **kaldırıldı** | Grader + Faz 10 profili |
 | 12 | Evcil hayvan arkadaş ve pati modu | İstatistikler + tema sistemi |
 
-Sıra bilinçli: Akademi, Faz 10'daki "zayıf teknik" bilgisini kullanır.
+Sıra bilinçli: Akademi, Faz 10'daki "zayıf teknik" bilgisini kullanır. (Faz 11 uygulandıktan sonra kullanıcı kararıyla kaldırıldı; aşağıdaki bölüm yalnızca kayıt için duruyor.)
 
 ---
 
@@ -149,7 +149,7 @@ Kazanılan (ve kaybedilen) oyunun sonuç sayfasında **"Analiz"** bölümü:
 - `skillStore` (kalıcı, `sudoku:v1:skills`): Her teknik için `gorulen`, `hata`, `ortSure` (o tekniği gerektiren hücrelerde ortalama bekleme süresi), `ipucu`.
 - Her biten oyun profili günceller (kodlu/günlük oyunlar dahil).
 - **Zayıf teknik:** En az 5 kez görülmüş teknikler arasında hata oranı ve süre puanı en kötü olan. Veri azsa "henüz yeterli veri yok".
-- İstatistikler ekranına **"Teknikler"** sekmesi: Her teknik için küçük çubuk (başarı yüzdesi) ve ortalama süre. Zayıf teknik vurgulu, yanında "Alıştır" düğmesi (Faz 11'de akademiye gider; o zamana kadar gizli).
+- İstatistikler ekranına **"Teknikler"** sekmesi: Her teknik için küçük çubuk (başarı yüzdesi) ve ortalama süre. Zayıf teknik vurgulu. ("Alıştır" düğmesi Faz 11'e bağlıydı; Faz 11 kaldırıldığı için yok.)
 
 ### 10.5 Uygulama notları
 
@@ -169,7 +169,9 @@ Kazanılan (ve kaybedilen) oyunun sonuç sayfasında **"Analiz"** bölümü:
 
 ---
 
-## Faz 11 — Teknik akademisi
+## Faz 11 — Teknik akademisi (KALDIRILDI)
+
+> **Kaldırıldı:** Faz 11 uygulandı (`cc87c2d`), ardından kullanıcı kararıyla `git revert` ile tamamen geri alındı. Akademi ekranları, ana menüdeki 🎓 simgesi, İstatistikler → Teknikler'deki "Alıştır" düğmesi, ipucu panelindeki ders bağlantısı, `assets/academy.json` ve `build:academy` script'i uygulamada yok. Faz 10'un Teknikler sekmesi ve analiz raporu duruyor. Aşağıdaki tasarım yalnızca kayıt içindir; kabul kriterleri geçerli değildir.
 
 ### 11.1 Yapı
 
@@ -236,7 +238,7 @@ Metinler `src/academy/lessons.ts` içinde, Türkçe, teknik başına sabit.
 | Uykulu | 2+ gündür oynanmadı | Uyur, "Zzz" |
 
 - **Asla üzgün, hasta, aç ya da kaybolan bir hayvan yok.** Oyuncuyu suçluluk duygusuyla oyuna geri çekmek yok; uyuyan hayvan ilk oyunda hemen uyanır ve sevinir. Bu kuralı belgeye ve koda yorum olarak yaz.
-- **XP:** Kazanılan her oyun XP verir (kolay 10, orta 20, zor 35, uzman 50; günlük ve haftalık +10; akademi turu 15). Seviye 1–20.
+- **XP:** Kazanılan her oyun XP verir (kolay 10, orta 20, zor 35, uzman 50; günlük ve haftalık +10). Seviye 1–20.
 - Seviyelerde **aksesuar** açılır (şapka, fular, gözlük, papyon, taç...). Ana menüde hayvana dokununca aksesuar seçimi açılır.
 - **Satın alma yok, reklam yok, süre baskısı yok.**
 - Sonuç sayfasında hayvan küçük bir tepkiyle görünür (kazanınca sevinir, kaybedince "Bir dahakine!" der).
@@ -254,7 +256,7 @@ Metinler `src/academy/lessons.ts` içinde, Türkçe, teknik başına sabit.
 
 - [ ] Hayvan 4 temada ve açık/koyu görünümde uyumlu.
 - [ ] Ruh hâli ve XP doğru hesaplanıyor; suçluluk mekaniği yok.
-- [ ] Pati modunda tüm ekranlar (oyun, ipucu, analiz, akademi) tutarlı; semboller şekille ayırt ediliyor.
+- [ ] Pati modunda tüm ekranlar (oyun, ipucu, analiz) tutarlı; semboller şekille ayırt ediliyor.
 
 ---
 

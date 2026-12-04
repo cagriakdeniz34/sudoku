@@ -58,7 +58,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 /**
  * Faz 10.4 — teknik başına başarı yüzdesi ve ortalama süre; zayıf teknik vurgulu.
- * "Alıştır" düğmesi Faz 11'de (akademi) eklenecek; o zamana kadar gizli.
+ * (Faz 11'deki "Alıştır" düğmesi teknik akademisiyle birlikte kaldırıldı.)
  */
 function TechniquesPanel() {
   const colors = useColors();
