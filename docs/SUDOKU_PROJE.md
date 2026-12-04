@@ -920,6 +920,8 @@ Her fazın altında Claude Code'a **aynen yapıştırabileceğin** bir komut ve 
 **Komut:**
 > nextStep() kullanarak akıllı ipucunu yap: ipucuna ilk basışta ilgili hücreleri vurgula ve tekniği Türkçe açıklayan kısa bir metin göster (ör. "Bu satırda 7 yalnızca bir hücreye gidebilir"), ikinci basışta rakamı yerleştir. Bir ipucu hakkı sadece yerleştirmede düşsün. Otomatik not özelliğini ekle (Bölüm 4.5, assisted bayrağı). Bölüm 8.4 ve 12'yi uygula: statsStore ve İstatistikler ekranı.
 
+> **Düzeltme (sonradan):** Panel hedef hücreyi ve rakamı gösterdiği için "hak yalnızca yerleştirmede düşer" kuralı sınırsız ipucuna yol açıyordu (aç, gör, kapat). Artık hak panel açılınca düşer, "Rakamı yaz" ek hak harcamaz. Aynı hedefe ipucu tekrar açılırsa hak düşmez (`paidHintCell`), farklı bir ipucu açılırsa düşer. Hak 0 iken panel açılmaz.
+
 **Kabul kriterleri:**
 - [ ] Her teknik için Türkçe açıklama metni var.
 - [ ] İstatistikler kazanma/kaybetme sonrası doğru güncelleniyor, seriler doğru.

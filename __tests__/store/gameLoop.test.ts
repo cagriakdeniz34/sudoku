@@ -154,7 +154,7 @@ describe('akıllı ipucu (Faz 6)', () => {
     store().hint();
   };
 
-  it('ilk basış açıklar ve hedefi seçer; tablo ve hak değişmez', () => {
+  it('ilk basış açıklar ve hedefi seçer; tablo değişmez, hak panel açılınca düşer', () => {
     const before = game();
     store().hint();
     const info = store().hintInfo!;
@@ -162,11 +162,13 @@ describe('akıllı ipucu (Faz 6)', () => {
     expect(info.text.length).toBeGreaterThan(10);
     expect(store().selected).toBe(info.cell);
     expect(info.digit).toBe(game().solution[info.cell]);
-    expect(game()).toBe(before);
-    expect(game().hintsLeft).toBe(HINTS.orta);
+    expect(game().values).toBe(before.values);
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+    expect(game().hintsUsed).toBe(1);
+    expect(game().paidHintCell).toBe(info.cell);
   });
 
-  it('ikinci basış rakamı yerleştirir, hak yalnızca burada düşer', () => {
+  it('"Rakamı yaz" ek hak harcamaz', () => {
     store().hint();
     const { cell, digit } = store().hintInfo!;
     store().hint();
@@ -174,15 +176,94 @@ describe('akıllı ipucu (Faz 6)', () => {
     expect(game().hintsLeft).toBe(HINTS.orta - 1);
     expect(game().hintsUsed).toBe(1);
     expect(store().hintInfo).toBeNull();
+    expect(game().moves.at(-1)).toMatchObject({ kind: 'ipucu', cell, digit, correct: true });
   });
 
-  it('başka bir hücre seçmek veya kapatmak ipucunu iptal eder (hak düşmez)', () => {
+  it('açık: aç–kapat–aç sınırsız ipucu vermez; aynı hedef tekrar açılınca hak düşmez', () => {
     store().hint();
-    store().select(empties()[1]);
+    const first = store().hintInfo!.cell;
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+    for (let k = 0; k < 5; k++) {
+      store().dismissHint();
+      expect(store().hintInfo).toBeNull();
+      store().hint();
+      expect(store().hintInfo!.cell).toBe(first);
+    }
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+    expect(game().hintsUsed).toBe(1);
+  });
+
+  it('açık: başka hücre seçerek kapatmak hakkı geri vermez', () => {
+    store().hint();
+    const { cell } = store().hintInfo!;
+    store().select(empties().find((i) => i !== cell)!);
     expect(store().hintInfo).toBeNull();
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+    store().hint(); // aynı hedef: yeni hak yok
+    expect(store().hintInfo!.cell).toBe(cell);
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+  });
+
+  it('farklı bir ipucu açılınca yeni hak düşer', () => {
     store().hint();
+    const { cell, digit } = store().hintInfo!;
     store().dismissHint();
-    expect(store().hintInfo).toBeNull();
+    // Hedefi oyuncu kendisi doldurunca sonraki ipucu başka hücreyi gösterir.
+    store().select(cell);
+    store().input(digit);
+    store().hint();
+    expect(store().hintInfo!.cell).not.toBe(cell);
+    expect(game().hintsLeft).toBe(HINTS.orta - 2);
+    expect(game().hintsUsed).toBe(2);
+  });
+
+  it('açık: geri alma hakkı geri vermez ve sayaçları sıfırlamaz', () => {
+    store().hint();
+    const { cell } = store().hintInfo!;
+    store().hint(); // yaz
+    store().undo();
+    expect(game().values[cell]).toBe(0);
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+    expect(game().hintsUsed).toBe(1);
+    // Aynı ipucu yeniden açılır: bilgi zaten görüldüğü için hak düşmez, ama geri de gelmez.
+    store().hint();
+    expect(store().hintInfo!.cell).toBe(cell);
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+    // Açılıp geri alınıp yeniden açılsa da toplam düşüş tek hak.
+    store().undo();
+    store().dismissHint();
+    store().hint();
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+  });
+
+  it('açık: kenara alınıp geri dönülen (kaydedilip yüklenen) oyunda ödenen hedef korunur', () => {
+    store().hint();
+    const { cell } = store().hintInfo!;
+    const reloaded = parseGame(JSON.parse(JSON.stringify(game())))!;
+    expect(reloaded.paidHintCell).toBe(cell);
+    expect(reloaded.hintsLeft).toBe(HINTS.orta - 1);
+    useGameStore.setState({ game: reloaded, hintInfo: null });
+    store().hint();
+    expect(game().hintsLeft).toBe(HINTS.orta - 1);
+  });
+
+  it('son hak açılınca panelin rakamı hâlâ yazılabilir', () => {
+    for (let k = 0; k < HINTS.orta - 1; k++) {
+      store().hint();
+      store().hint();
+    }
+    store().hint();
+    expect(game().hintsLeft).toBe(0);
+    const { cell, digit } = store().hintInfo!;
+    store().hint();
+    expect(game().values[cell]).toBe(digit);
+    expect(game().hintsUsed).toBe(HINTS.orta);
+  });
+
+  it('restartSame ödenen ipucunu sıfırlar', () => {
+    store().hint();
+    store().restartSame();
+    expect(game().paidHintCell).toBeUndefined();
     expect(game().hintsLeft).toBe(HINTS.orta);
   });
 

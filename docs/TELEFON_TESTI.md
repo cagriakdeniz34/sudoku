@@ -98,3 +98,15 @@ Faz 11 geri alındı; test edilecek ekran yok. Kaldırıldığını doğrulamak 
 - [ ] Ana menünün alt satırında yalnızca üç simge var (İstatistikler, Kodla oyna, Ayarlar); 🎓 Akademi yok.
 - [ ] Oyunda akıllı ipucu panelinin başlığı (💡 Teknik) dokunulabilir değil, "›" işareti yok.
 - [ ] İstatistikler → Teknikler sekmesi ve sonuç sayfasındaki "Analiz" bölümü (Faz 10) çalışıyor.
+
+## Düzeltme — İpucu hakkı panel açılınca düşer
+
+- [ ] İpucuna bas: panel açılıyor, araç çubuğundaki rozet hemen bir azalıyor; panelde
+      "kalan hak" yeni sayıyı gösteriyor.
+- [ ] "Rakamı yaz" rakamı yazıyor, hak sayısı değişmiyor.
+- [ ] Paneli ✕ ile kapat, tekrar ipucuna bas: aynı hedef hücre geliyor, hak düşmüyor.
+- [ ] Panel açıkken başka bir hücreye dokun (panel kapanır), tekrar ipucu: hak düşmüyor.
+- [ ] Hedef hücreyi kendin doldur, sonra ipucu: farklı hedef geliyor ve bir hak daha düşüyor.
+- [ ] İpucuyla yaz, geri al, ipucuna yeniden bas: aynı hedef, hak geri gelmiyor ve yeniden düşmüyor.
+- [ ] Son hakla açılan panelde "Rakamı yaz" çalışıyor; hak 0 olunca ipucu düğmesi soluk ve basılmıyor.
+- [ ] Panel açıkken uygulamayı kapatıp aç: hak geri gelmemiş; aynı ipucu açılınca yeniden düşmüyor.

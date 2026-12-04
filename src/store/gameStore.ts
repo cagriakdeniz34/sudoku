@@ -71,6 +71,11 @@ export interface GameState {
   startedAt: number;
   /** Faz 10.1: hamle kaydı (analiz ve yetenek profili için; en fazla MAX_MOVES). */
   moves: Move[];
+  /**
+   * Hakkı ödenmiş son ipucunun hedef hücresi. İpucu hakkı panel açılınca düşer; panel kapatılıp
+   * aynı hedefe ipucu tekrar açılırsa yeni hak düşmez (aynı bilgi zaten görüldü).
+   */
+  paidHintCell?: number;
 }
 
 /**
@@ -221,8 +226,11 @@ export function parseGame(raw: unknown): GameState | null {
   const hasCode = validCode(g);
   // Kodlu oyunun kodu şart; diğerlerinde kod yoksa/tutarsızsa oyun kodsuz devam eder.
   if (g.mode === 'code' && !hasCode) return null;
-  const { seed: _seed, code: _code, duel: _duel, ...rest } = g as GameState;
+  const { seed: _seed, code: _code, duel: _duel, paidHintCell: paid, ...rest } = g as GameState;
   const out: GameState = { ...rest, assisted: !!g.assisted, moves: parseMoves(g.moves) };
+  if (typeof paid === 'number' && Number.isInteger(paid) && paid >= 0 && paid <= 80) {
+    out.paidHintCell = paid;
+  }
   if (hasCode) Object.assign(out, { seed: g.seed, code: g.code });
   const duel = g.mode === 'code' ? parseOpponent(g.duel) : undefined;
   if (duel) out.duel = duel;
@@ -282,7 +290,9 @@ interface GameStore {
   undo(): void;
   /**
    * Akıllı ipucu (Faz 6): ilk basışta ilgili hücreleri vurgular ve tekniği açıklar; ikinci
-   * basışta rakamı yerleştirir. İpucu hakkı yalnızca yerleştirmede düşer.
+   * basışta rakamı yerleştirir. Panel hedef hücreyi ve rakamı gösterdiği için hak panel açılınca
+   * düşer; yerleştirme ek hak harcamaz. Aynı hedefe ipucu tekrar açılırsa hak düşmez. Hak 0 iken
+   * panel açılmaz.
    */
   hint(rng?: Rng): void;
   /** Açık ipucu açıklamasını kapatır. */
@@ -428,8 +438,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
     }
   };
 
-  /** İpucu rakamını yerleştirir; seçim ve tablo tek güncellemede değişir (tek titreşim). */
-  const placeHint = (g: GameState, cell: CellIndex, d: number) => {
+  /**
+   * İpucu rakamını yerleştirir; seçim ve tablo tek güncellemede değişir (tek titreşim).
+   * `charge`: hak burada mı düşsün. Yalnızca paneli atlayan yedek yolda; panelde hak açılışta
+   * düşer.
+   */
+  const placeHint = (g: GameState, cell: CellIndex, d: number, charge: boolean) => {
     const values = g.values.slice();
     const notes = g.notes.slice();
     values[cell] = d;
@@ -439,7 +453,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       g,
       values,
       notes,
-      { hintsLeft: g.hintsLeft - 1, hintsUsed: g.hintsUsed + 1 },
+      charge ? { hintsLeft: g.hintsLeft - 1, hintsUsed: g.hintsUsed + 1 } : {},
       { selected: cell },
       { kind: 'ipucu', cell, digit: d, correct: d === g.solution[cell] },
     );
@@ -588,6 +602,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
           assisted: false,
           startedAt: Date.now(),
           moves: [],
+          paidHintCell: undefined,
         }),
       );
     },
@@ -678,14 +693,16 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     hint(rng = Math.random) {
       const g = canPlay();
-      if (!g || g.hintsLeft <= 0) return;
+      if (!g) return;
       const { hintInfo } = get();
 
-      // İkinci basış: açıklanan rakamı yerleştir (hak burada düşer).
+      // İkinci basış: açıklanan rakamı yerleştir. Hak panel açılırken düştü; burada düşmez
+      // (son hak harcanmış olsa bile açık panelin rakamı yazılabilir).
       if (hintInfo) {
-        placeHint(g, hintInfo.cell, hintInfo.digit);
+        placeHint(g, hintInfo.cell, hintInfo.digit, false);
         return;
       }
+      if (g.hintsLeft <= 0) return;
 
       // İlk basış: bir sonraki mantıklı yerleştirmeyi bul ve açıkla. Notlar kullanılır; ama
       // oyuncunun notlarında doğru rakam eksikse mantık yanlış sonuç vermesin diye eklenir.
@@ -693,7 +710,17 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const chain = nextPlacement(correctValues(g), notes);
       if (chain) {
         const info = describeHint(chain);
-        set({ hintInfo: info, selected: info.cell, noteMode: false });
+        // Aynı hedefe (hakkı ödenmiş) ipucu tekrar açılırsa yeni hak düşmez.
+        const paid = g.paidHintCell === info.cell;
+        const game: GameState = paid
+          ? g
+          : {
+              ...g,
+              hintsLeft: g.hintsLeft - 1,
+              hintsUsed: g.hintsUsed + 1,
+              paidHintCell: info.cell,
+            };
+        set({ game, hintInfo: info, selected: info.cell, noteMode: false });
         return;
       }
 
@@ -707,7 +734,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         if (pool.length === 0) return;
         target = pool[Math.floor(rng() * pool.length)];
       }
-      placeHint(g, target, g.solution[target]);
+      placeHint(g, target, g.solution[target], true);
     },
 
     dismissHint() {

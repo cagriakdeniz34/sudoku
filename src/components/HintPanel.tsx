@@ -25,7 +25,9 @@ interface Props {
 
 /**
  * Akıllı ipucu açıklaması (Faz 6). Araç çubuğu ve tuş takımının yerini alır: tekniği anlatır,
- * "Rakamı yaz" ikinci basışa karşılık gelir (hak burada düşer), "Kapat" ipucunu iptal eder.
+ * "Rakamı yaz" ikinci basışa karşılık gelir, "Kapat" paneli kapatır. Hak panel açılınca düşer
+ * (hedef ve rakam görünür); "kalan hak" bu ipucu düşüldükten sonraki sayıdır, yazmak ek hak
+ * harcamaz.
  * Panel açıkken tahtada "neden" gösterilir: hedef hücre, engelleyen rakamlar, ✕ hücreleri ve
  * aday eleyen tekniklerde notlardaki desen/silinecek adaylar (Board). Yükseklik metne göre
  * HINT_PANEL_MIN ile maxHeight arasında değişir; yazı küçültülmez.
@@ -73,7 +75,7 @@ export function HintPanel({ maxHeight, colors, themeStyle }: Props) {
       <Pressable
         onPress={() => hint()}
         accessibilityRole="button"
-        accessibilityLabel={`Rakamı yaz, ${hintsLeft} ipucu hakkından biri kullanılır`}
+        accessibilityLabel={`Rakamı yaz, ek hak harcanmaz. Kalan ipucu hakkı ${hintsLeft}`}
         style={({ pressed }) => [
           styles.place,
           {
