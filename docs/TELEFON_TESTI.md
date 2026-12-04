@@ -110,3 +110,26 @@ Faz 11 geri alındı; test edilecek ekran yok. Kaldırıldığını doğrulamak 
 - [ ] İpucuyla yaz, geri al, ipucuna yeniden bas: aynı hedef, hak geri gelmiyor ve yeniden düşmüyor.
 - [ ] Son hakla açılan panelde "Rakamı yaz" çalışıyor; hak 0 olunca ipucu düğmesi soluk ve basılmıyor.
 - [ ] Panel açıkken uygulamayı kapatıp aç: hak geri gelmemiş; aynı ipucu açılınca yeniden düşmüyor.
+
+## Sayı kilidi
+
+Hazırlık: Ayarlar → "Oto not" açık olsun (araç çubuğunda altı düğme) ve küçük ekranlı bir telefon kullan.
+
+- [ ] Araç çubuğunda Not'un yanında "🔒 Kilit" var; altı düğme taşmadan sığıyor, yazılar okunuyor.
+- [ ] Kilit'e bas: düğme vurgulu, etiket "Kilit: ?". Boş hücreye dokun: hücre seçiliyor ve kısa
+      süre "Önce bir sayı seç" görünüyor.
+- [ ] Tuş takımında 5'e bas: 5 tuşu dolu renkli ve çerçeveli, altında 🔒; tahtadaki tüm 5'ler
+      vurgulu; etiket "Kilit: 5".
+- [ ] Boş hücrelere dokun: 5 yazılıyor; doğruysa pop animasyonu ve hafif titreşim, yanlışsa
+      titreme, hata sayacı artıyor (3 hatada oyun bitiyor).
+- [ ] Yanlış 5'e tekrar dokun: siliniyor. Verilen bir hücreye ya da doğru yerleşmiş hücreye
+      dokunmak hiçbir şey değiştirmiyor.
+- [ ] 7'ye bas: kilit 7'ye geçiyor. Kilit düğmesine bas: mod kapanıyor, tuşlar normal yazıyor.
+- [ ] Not modu + kilit: dokunmak 7'yi not olarak ekliyor, tekrar dokunmak kaldırıyor.
+- [ ] Geri al: kilitle yazılan hamle geri alınıyor, kilit açık kalıyor.
+- [ ] Bir sayının son eksiğini kilitle yaz: kilit kendiliğinden kapanıyor.
+- [ ] Kilit açıkken ipucuna bas: panel açılıyor; tahtaya dokunmak yazmıyor, paneli kapatıyor;
+      sonra kilit yine çalışıyor.
+- [ ] TalkBack/VoiceOver: "Sayı kilidi açık, 5 kilitli", kapanınca "Sayı kilidi kapalı",
+      kendiliğinden kapanınca "… hepsi yerleşti" duyuruluyor.
+- [ ] Web: oyun ekranında klavyeden L kilidi açıp kapatıyor; Ctrl+L gibi kısayollar etkilenmiyor.
